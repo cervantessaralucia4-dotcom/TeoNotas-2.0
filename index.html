@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#F7F8FA" id="meta-theme-color">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>TeoNotas 2.0 — Cuaderno de Apuntes y Estudio</title>
+  <meta name="description" content="Aplicación web progresiva offline para tomar apuntes en reuniones, discursos, asambleas y estudio bíblico.">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
+
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/views.css">
+  <link rel="stylesheet" href="css/print.css">
+</head>
+<body class="reading-font-merriweather">
+
+  <div class="app-shell">
+    <!-- ================================================================
+         BARRA LATERAL (Escritorio y Tablet)
+         ================================================================ -->
+    <aside class="app-sidebar" aria-label="Navegación principal">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true" data-icon="bookOpen:18"></div>
+        <div class="brand-meta">
+          <span class="brand-name">TeoNotas 2.0</span>
+          <span class="brand-tag">Cuaderno Offline</span>
+        </div>
+      </div>
+
+      <div class="sidebar-cta">
+        <button type="button" class="btn btn-primary" data-nav="editor" id="btn-sidebar-new-note">
+          <span data-icon="plus:16"></span>
+          <span>Nueva nota</span>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Secciones de la aplicación">
+        <button type="button" class="nav-item is-active" data-nav="home">
+          <span data-icon="home:18"></span>
+          <span>Inicio</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="editor">
+          <span data-icon="edit:18"></span>
+          <span>Nueva nota</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="notes">
+          <span data-icon="notesList:18"></span>
+          <span>Mis notas</span>
+          <span class="nav-item-badge" id="sidebar-notes-count">0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="bible">
+          <span data-icon="book:18"></span>
+          <span>Consultar Biblia</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="settings">
+          <span data-icon="settings:18"></span>
+          <span>Configuración</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="offline-status-pill" title="Almacenamiento local en el dispositivo">
+          <span class="offline-dot" aria-hidden="true"></span>
+          <span>Listo para usar sin conexión</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================================================================
+         ÁREA PRINCIPAL
+         ================================================================ -->
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <div class="topbar-mobile-brand">
+            <div class="brand-mark" style="width:30px;height:30px;border-radius:8px;" aria-hidden="true" data-icon="bookOpen:16"></div>
+          </div>
+          <h1 class="topbar-context-title" id="topbar-view-title">Inicio</h1>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="quick-theme-group" role="group" aria-label="Selector rápido de tema">
+            <button type="button" class="quick-theme-btn is-active" data-theme-select="light" title="Tema claro" aria-label="Tema claro" data-icon="sun:15"></button>
+            <button type="button" class="quick-theme-btn" data-theme-select="sepia" title="Tema sepia" aria-label="Tema sepia" data-icon="scroll:15"></button>
+            <button type="button" class="quick-theme-btn" data-theme-select="dark" title="Tema oscuro" aria-label="Tema oscuro" data-icon="moon:15"></button>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-sm topbar-desktop-only" id="btn-toggle-focus" aria-pressed="false" title="Alternar modo concentración">
+            <span data-icon="focus:15"></span>
+            <span>Enfoque</span>
+          </button>
+
+          <button type="button" class="btn-icon" id="btn-open-profile-modal" title="Personalizar saludo" aria-label="Personalizar saludo" data-icon="user:18"></button>
+        </div>
+      </header>
+
+      <main class="app-views-container" id="app-views-container">
+
+        <!-- ==============================================================
+             A. INICIO (DASHBOARD FUNCIONAL)
+             ============================================================== -->
+        <section class="view-section is-active" id="view-home" aria-labelledby="home-greeting-text">
+          <div class="alert-banner hidden" id="home-storage-error" role="alert"></div>
+
+          <div class="home-hero">
+            <div class="home-hero-main">
+              <div class="home-header-meta">
+                <span class="badge badge-primary">TeoNotas 2.0</span>
+                <div class="home-date-label">
+                  <span data-icon="calendar:14"></span>
+                  <span id="home-current-date">Fecha actual</span>
+                </div>
+                <span class="badge badge-success" id="home-storage-badge" title="Estado del almacenamiento local">
+                  <span data-icon="lock:12"></span>
+                  <span id="home-storage-status-text">Local activo</span>
+                </span>
+              </div>
+
+              <h2 class="home-greeting" id="home-greeting-text">Bienvenido a TeoNotas</h2>
+              <p class="home-subtitle">
+                Un espacio sereno y ordenado para registrar ideas clave, textos bíblicos y aplicación personal en cada reunión o estudio.
+              </p>
+              <div class="home-hero-actions">
+                <button type="button" class="btn btn-primary btn-lg" id="btn-home-new-note">
+                  <span data-icon="plus:18"></span>
+                  <span>Nueva nota</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-lg" id="btn-home-bible">
+                  <span data-icon="bookOpen:18"></span>
+                  <span>Consultar Biblia</span>
+                </button>
+                <button type="button" class="btn btn-ghost" id="btn-home-header-settings" title="Ir a Configuración">
+                  <span data-icon="settings:17"></span>
+                  <span>Configuración</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="home-hero-aside">
+              <div class="section-header" style="margin-bottom:0;">
+                <span class="field-label">Accesos rápidos</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-home-personalize">
+                  <span data-icon="user:14"></span>
+                  <span>Saludo</span>
+                </button>
+              </div>
+
+              <div class="home-quick-links">
+                <button type="button" class="home-quick-tile" id="btn-quick-new-note">
+                  <span data-icon="plus:16"></span>
+                  <span>Nueva nota</span>
+                </button>
+                <button type="button" class="home-quick-tile" id="btn-home-all-notes">
+                  <span data-icon="notesList:16"></span>
+                  <span>Mis notas</span>
+                </button>
+                <button type="button" class="home-quick-tile" id="btn-quick-bible">
+                  <span data-icon="bookOpen:16"></span>
+                  <span>Consultar Biblia</span>
+                </button>
+                <button type="button" class="home-quick-tile" id="btn-home-favorites">
+                  <span data-icon="star:16"></span>
+                  <span>Favoritos</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Estadísticas calculadas en tiempo real -->
+          <div class="home-stats-grid" aria-label="Estadísticas de tus apuntes">
+            <div class="stat-card">
+              <div class="stat-card-label">Total de notas</div>
+              <div class="stat-card-value" id="stat-total-notes">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">Notas este mes</div>
+              <div class="stat-card-value" id="stat-month-notes">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">Notas favoritas</div>
+              <div class="stat-card-value" id="stat-favorite-notes">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">Última modificada</div>
+              <div class="stat-card-title" id="stat-last-note-title">Sin notas aún</div>
+              <div class="stat-card-meta" id="stat-last-note-time">—</div>
+            </div>
+          </div>
+
+          <!-- Buscador rápido del Dashboard -->
+          <div class="home-search-panel">
+            <div class="search-field">
+              <span class="search-field-icon" data-icon="search:16"></span>
+              <input type="text" class="input-control" id="home-search-input" placeholder="Buscar notas por título, contenido, tipo de reunión o referencia bíblica (ej. Mateo 5:3)..." autocomplete="off">
+              <button type="button" class="search-field-clear hidden" id="btn-home-search-clear" aria-label="Limpiar búsqueda" data-icon="x:14"></button>
+            </div>
+            <div class="home-search-results hidden" id="home-search-results"></div>
+          </div>
+
+          <div class="home-grid">
+            <div>
+              <div class="section-header">
+                <h3 class="section-title">Notas recientes</h3>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <span class="home-loading-badge hidden" id="home-loading-indicator">Actualizando...</span>
+                  <button type="button" class="btn btn-ghost btn-sm" data-nav="notes">Ver biblioteca</button>
+                </div>
+              </div>
+              <div id="home-recent-notes-slot">
+                <!-- Renderizado dinámico de notas recientes o estado vacío -->
+              </div>
+            </div>
+
+            <div>
+              <div class="section-header">
+                <h3 class="section-title">Comenzar según la ocasión</h3>
+              </div>
+              <div class="home-templates-list">
+                <button type="button" class="template-row-btn" data-start-template="fin_semana">
+                  <div class="template-row-info">
+                    <span class="template-row-icon" data-icon="building:17"></span>
+                    <div>
+                      <div class="template-row-title">Fin de Semana</div>
+                      <div class="template-row-sub">Discurso Público y La Atalaya</div>
+                    </div>
+                  </div>
+                  <span data-icon="arrowRight:16"></span>
+                </button>
+                <button type="button" class="template-row-btn" data-start-template="entre_semana">
+                  <div class="template-row-info">
+                    <span class="template-row-icon" data-icon="calendar:17"></span>
+                    <div>
+                      <div class="template-row-title">Vida y Ministerio</div>
+                      <div class="template-row-sub">Reunión de entre semana</div>
+                    </div>
+                  </div>
+                  <span data-icon="arrowRight:16"></span>
+                </button>
+                <button type="button" class="template-row-btn" data-start-template="asamblea_circuito">
+                  <div class="template-row-info">
+                    <span class="template-row-icon" data-icon="tent:17"></span>
+                    <div>
+                      <div class="template-row-title">Asamblea de Circuito / Regional</div>
+                      <div class="template-row-sub">Programas y series de discursos</div>
+                    </div>
+                  </div>
+                  <span data-icon="arrowRight:16"></span>
+                </button>
+                <button type="button" class="template-row-btn" data-start-template="estudio_personal">
+                  <div class="template-row-info">
+                    <span class="template-row-icon" data-icon="book:17"></span>
+                    <div>
+                      <div class="template-row-title">Estudio Personal / Adoración en Familia</div>
+                      <div class="template-row-sub">Lectura bíblica e investigación</div>
+                    </div>
+                  </div>
+                  <span data-icon="arrowRight:16"></span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             B. NUEVA NOTA
+             ============================================================== -->
+        <section class="view-section" id="view-editor" aria-labelledby="editor-view-heading">
+          <h2 id="editor-view-heading" class="sr-only">Espacio de trabajo de nota</h2>
+          <div class="editor-workspace">
+
+            <div class="editor-top-bar">
+              <div class="editor-top-left">
+                <button type="button" class="btn btn-ghost btn-sm" data-nav="home">
+                  <span data-icon="arrowLeft:15"></span>
+                  <span>Inicio</span>
+                </button>
+                <div class="save-indicator" id="editor-save-indicator" data-state="idle" role="status">
+                  <span class="save-indicator-dot" aria-hidden="true"></span>
+                  <span id="editor-save-label">Borrador visual listo</span>
+                </div>
+              </div>
+
+              <div class="editor-top-right">
+                <button type="button" class="btn-icon" id="btn-editor-favorite" aria-pressed="false" title="Marcar como favorita" aria-label="Marcar como favorita" data-icon="star:18"></button>
+
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-editor-save">
+                  <span data-icon="save:15"></span>
+                  <span>Guardar</span>
+                </button>
+
+                <div class="dropdown" id="editor-actions-dropdown">
+                  <button type="button" class="btn-icon dropdown-trigger" aria-haspopup="true" aria-expanded="false" title="Acciones de la nota" aria-label="Acciones de la nota" data-icon="more:18"></button>
+                  <div class="dropdown-menu" role="menu">
+                    <button type="button" class="dropdown-item" id="btn-editor-focus-action" role="menuitem">
+                      <span data-icon="focus:15"></span>
+                      <span>Modo enfoque</span>
+                    </button>
+                    <button type="button" class="dropdown-item" id="btn-editor-print-action" role="menuitem">
+                      <span data-icon="printer:15"></span>
+                      <span>Vista de impresión</span>
+                    </button>
+                    <div class="dropdown-divider"></div>
+                    <button type="button" class="dropdown-item" id="btn-editor-clear-action" role="menuitem">
+                      <span data-icon="edit:15"></span>
+                      <span>Limpiar campos</span>
+                    </button>
+                    <button type="button" class="dropdown-item is-danger" id="btn-editor-delete-action" role="menuitem">
+                      <span data-icon="trash:15"></span>
+                      <span>Eliminar nota</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1. Encabezado de la reunión -->
+            <div class="editor-card">
+              <div class="editor-card-header">
+                <span class="editor-step-kicker">Encabezado de la reunión</span>
+                <span class="badge badge-primary" id="editor-type-badge">Fin de Semana</span>
+              </div>
+
+              <input type="text" class="editor-title-input" id="editor-title-input" placeholder="Título o tema del discurso..." autocomplete="off">
+
+              <div class="editor-meta-grid">
+                <div class="field-group">
+                  <label class="field-label" for="editor-meeting-type">Tipo de reunión</label>
+                  <select class="select-control" id="editor-meeting-type">
+                    <option value="fin_semana">Fin de Semana: Discurso y La Atalaya</option>
+                    <option value="entre_semana">Entre Semana: Vida y Ministerio</option>
+                    <option value="asamblea_circuito">Asamblea de Circuito (1 Día)</option>
+                    <option value="asamblea_regional">Asamblea Regional (3 Días)</option>
+                    <option value="especial">Reunión Especial / Visita</option>
+                    <option value="conmemoracion">Conmemoración</option>
+                    <option value="estudio_personal">Estudio Personal / Adoración en Familia</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="editor-date-input">Fecha</label>
+                  <input type="date" class="input-control" id="editor-date-input">
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="editor-speaker-input">Discursante u orador</label>
+                  <input type="text" class="input-control" id="editor-speaker-input" placeholder="Nombre del discursante">
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="editor-location-input">Lugar / Salón</label>
+                  <input type="text" class="input-control" id="editor-location-input" placeholder="Salón del Reino o de Asambleas">
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Texto bíblico principal -->
+            <div class="editor-card editor-key-scripture">
+              <div class="editor-card-header">
+                <span class="editor-step-kicker">Texto bíblico principal</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-editor-open-bible">
+                  <span data-icon="bookOpen:15"></span>
+                  <span>Ir a Consultar Biblia</span>
+                </button>
+              </div>
+
+              <div class="editor-scripture-row">
+                <input type="text" class="input-control" id="editor-base-ref" placeholder="Referencia principal (ej. Mateo 5:3, Juan 3:16)">
+                <span class="badge" title="El reconocimiento automático se integrará en la siguiente fase">Texto base</span>
+              </div>
+
+              <textarea class="textarea-control text-reading" id="editor-base-text" rows="2" placeholder="Anota aquí el texto bíblico clave del discurso..."></textarea>
+            </div>
+
+            <!-- 3. Desarrollo de notas -->
+            <div class="editor-card editor-paper-card">
+              <div class="editor-toolbar" role="toolbar" aria-label="Formato de texto">
+                <button type="button" class="toolbar-btn" data-editor-cmd="bold" title="Negrita"><strong>B</strong></button>
+                <button type="button" class="toolbar-btn" data-editor-cmd="italic" title="Cursiva"><em>I</em></button>
+                <button type="button" class="toolbar-btn" data-editor-cmd="underline" title="Subrayado"><u>U</u></button>
+                <span class="toolbar-sep" aria-hidden="true"></span>
+                <button type="button" class="toolbar-btn" data-editor-block="h2" title="Encabezado">H2</button>
+                <button type="button" class="toolbar-btn" data-editor-block="h3" title="Subtítulo">H3</button>
+                <button type="button" class="toolbar-btn" data-editor-block="p" title="Párrafo normal">¶</button>
+                <span class="toolbar-sep" aria-hidden="true"></span>
+                <button type="button" class="toolbar-btn" data-editor-cmd="insertUnorderedList" title="Lista con viñetas">• Lista</button>
+                <button type="button" class="toolbar-btn" data-editor-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
+              </div>
+
+              <div class="editor-writing-area" id="editor-writing-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Desarrollo de notas" data-placeholder="Comienza a escribir los puntos principales del discurso con claridad y calma..."></div>
+            </div>
+
+            <!-- 4. Resumen y Aplicación personal -->
+            <div class="editor-closing-grid">
+              <div class="editor-card">
+                <span class="editor-step-kicker">Resumen</span>
+                <textarea class="textarea-control" id="editor-summary-input" rows="4" placeholder="Sintetiza las 2 o 3 ideas principales del discurso..."></textarea>
+              </div>
+
+              <div class="editor-card">
+                <span class="editor-step-kicker">Aplicación personal</span>
+                <textarea class="textarea-control" id="editor-application-input" rows="4" placeholder="¿Qué meta práctica pondrás en acción esta semana?"></textarea>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             C. MIS NOTAS (Biblioteca)
+             ============================================================== -->
+        <section class="view-section" id="view-notes" aria-labelledby="notes-view-heading">
+          <div class="page-header">
+            <div>
+              <h2 class="page-title" id="notes-view-heading">Mis notas</h2>
+              <p class="page-subtitle">Explora, filtra y organiza todos tus apuntes guardados localmente.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-notes-new-note">
+              <span data-icon="plus:16"></span>
+              <span>Nueva nota</span>
+            </button>
+          </div>
+
+          <div class="notes-toolbar-card">
+            <div class="notes-controls-row">
+              <div class="search-field">
+                <span class="search-field-icon" data-icon="search:16"></span>
+                <input type="text" class="input-control" id="notes-search-input" placeholder="Buscar por título, tema o discursante..." autocomplete="off">
+                <button type="button" class="search-field-clear hidden" id="btn-notes-search-clear" aria-label="Limpiar búsqueda" data-icon="x:14"></button>
+              </div>
+
+              <select class="select-control" id="notes-category-select" aria-label="Filtrar por categoría">
+                <option value="all">Todas las categorías</option>
+                <option value="fin_semana">Fin de Semana</option>
+                <option value="entre_semana">Vida y Ministerio</option>
+                <option value="asamblea_circuito">Asamblea de Circuito</option>
+                <option value="asamblea_regional">Asamblea Regional</option>
+                <option value="especial">Reunión Especial</option>
+                <option value="conmemoracion">Conmemoración</option>
+                <option value="estudio_personal">Estudio Personal</option>
+              </select>
+
+              <select class="select-control" id="notes-date-select" aria-label="Filtrar por fecha">
+                <option value="all">Cualquier fecha</option>
+                <option value="today">Hoy</option>
+                <option value="week">Últimos 7 días</option>
+                <option value="month">Este mes</option>
+                <option value="year">Este año</option>
+              </select>
+
+              <select class="select-control" id="notes-sort-select" aria-label="Ordenar notas">
+                <option value="recent">Más recientes primero</option>
+                <option value="oldest">Más antiguas primero</option>
+                <option value="title">Por título (A–Z)</option>
+              </select>
+            </div>
+
+            <div class="notes-chips-row">
+              <button type="button" class="chip" id="btn-notes-favorites-toggle" aria-pressed="false">
+                <span data-icon="star:14"></span>
+                <span>Solo favoritas</span>
+              </button>
+              <button type="button" class="chip is-active" data-notes-layout="grid">
+                <span data-icon="grid:14"></span>
+                <span>Tarjetas</span>
+              </button>
+              <button type="button" class="chip" data-notes-layout="list">
+                <span data-icon="notesList:14"></span>
+                <span>Filas</span>
+              </button>
+              <button type="button" class="chip hidden" id="btn-notes-reset-filters">
+                <span data-icon="x:14"></span>
+                <span>Limpiar filtros</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="notes-results-meta">
+            <span id="notes-filter-summary">Mostrando 0 notas</span>
+            <span class="badge" id="notes-active-filters-badge">Sin filtros activos</span>
+          </div>
+
+          <div id="notes-library-container">
+            <div class="empty-state">
+              <div class="empty-state-icon" data-icon="notesList:24"></div>
+              <h3 class="empty-state-title" id="notes-empty-title">No hay notas guardadas todavía</h3>
+              <p class="empty-state-desc" id="notes-empty-desc">
+                La persistencia definitiva de notas se conectará en la siguiente fase. Mientras tanto puedes explorar la interfaz o abrir una nueva nota.
+              </p>
+              <button type="button" class="btn btn-primary" data-nav="editor">
+                <span data-icon="plus:16"></span>
+                <span>Ir a Nueva nota</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             D. CONSULTAR BIBLIA
+             ============================================================== -->
+        <section class="view-section" id="view-bible" aria-labelledby="bible-view-heading">
+          <div class="page-header">
+            <div>
+              <h2 class="page-title" id="bible-view-heading">Consultar Biblia</h2>
+              <p class="page-subtitle">Lectura y consulta independiente de libros y capítulos sin salir de la aplicación.</p>
+            </div>
+            <span class="badge badge-accent">Consulta independiente</span>
+          </div>
+
+          <div class="bible-layout">
+            <aside class="bible-selector-panel" aria-label="Selector de libro y capítulo">
+              <div class="search-field">
+                <span class="search-field-icon" data-icon="search:16"></span>
+                <input type="text" class="input-control" id="bible-book-search" placeholder="Buscar libro (ej. Salmos, Mateo)..." autocomplete="off">
+                <button type="button" class="search-field-clear hidden" id="btn-bible-search-clear" aria-label="Limpiar búsqueda" data-icon="x:14"></button>
+              </div>
+
+              <div class="segmented-control" role="tablist" aria-label="Filtrar por escrituras">
+                <button type="button" class="segmented-option is-active" data-bible-testament="ALL">Todos (66)</button>
+                <button type="button" class="segmented-option" data-bible-testament="AT">Hebreas</button>
+                <button type="button" class="segmented-option" data-bible-testament="NT">Griegas</button>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Libro</span>
+                <div class="bible-books-list" id="bible-books-list" role="listbox" aria-label="Libros de la Biblia"></div>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label" id="bible-chapters-label">Capítulos</span>
+                <div class="bible-chapters-grid" id="bible-chapters-grid"></div>
+              </div>
+            </aside>
+
+            <div class="bible-reader-panel">
+              <div class="bible-reader-header">
+                <div>
+                  <h3 class="bible-reader-heading" id="bible-reader-title">Génesis 1</h3>
+                  <span class="page-subtitle" id="bible-reader-subtitle">31 versículos en este capítulo</span>
+                </div>
+
+                <div class="bible-chapter-nav">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-prev-chapter">
+                    <span data-icon="arrowLeft:15"></span>
+                    <span>Anterior</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-next-chapter">
+                    <span>Siguiente</span>
+                    <span data-icon="arrowRight:15"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="bible-reader-body">
+                <div class="bible-chapter-meta">
+                  <span class="badge badge-primary" id="bible-book-testament-badge">Escrituras Hebreas</span>
+                  <span class="badge" id="bible-book-abbrev-badge">Gé</span>
+                </div>
+
+                <div class="bible-placeholder-box" id="bible-reader-content">
+                  Vista de lectura preparada para <strong id="bible-reader-ref-preview">Génesis 1</strong>. En la siguiente fase se conectará el catálogo completo de textos bíblicos y el reconocimiento automático de citas desde el editor.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             E. CONFIGURACIÓN
+             ============================================================== -->
+        <section class="view-section" id="view-settings" aria-labelledby="settings-view-heading">
+          <div class="page-header">
+            <div>
+              <h2 class="page-title" id="settings-view-heading">Configuración</h2>
+              <p class="page-subtitle">Personaliza la apariencia, lectura, preferencias del editor y respaldos locales.</p>
+            </div>
+          </div>
+
+          <div class="settings-stack">
+            <!-- Apariencia / Temas -->
+            <div class="settings-card">
+              <div>
+                <h3 class="settings-card-title">Apariencia y temas</h3>
+                <p class="settings-card-desc">Elige el ambiente visual más cómodo para el entorno de la reunión.</p>
+              </div>
+
+              <div class="theme-cards-grid" role="radiogroup" aria-label="Tema visual">
+                <button type="button" class="theme-choice-card is-active" data-theme-select="light">
+                  <div class="theme-swatch" style="background:#F7F8FA;">
+                    <span class="theme-swatch-dot" style="background:#263B57;"></span>
+                    <span class="theme-swatch-dot" style="background:#C49A62;"></span>
+                  </div>
+                  <span class="theme-choice-name">Tema claro</span>
+                </button>
+
+                <button type="button" class="theme-choice-card" data-theme-select="dark">
+                  <div class="theme-swatch" style="background:#111827;">
+                    <span class="theme-swatch-dot" style="background:#8FA9CA;"></span>
+                    <span class="theme-swatch-dot" style="background:#D2AA72;"></span>
+                  </div>
+                  <span class="theme-choice-name">Tema oscuro</span>
+                </button>
+
+                <button type="button" class="theme-choice-card" data-theme-select="sepia">
+                  <div class="theme-swatch" style="background:#F2E8D5;">
+                    <span class="theme-swatch-dot" style="background:#70563D;"></span>
+                    <span class="theme-swatch-dot" style="background:#A47B4F;"></span>
+                  </div>
+                  <span class="theme-choice-name">Tema sepia</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tipografía y lectura -->
+            <div class="settings-card">
+              <div>
+                <h3 class="settings-card-title">Tipografía y lectura</h3>
+                <p class="settings-card-desc">Ajusta la fuente y el tamaño del texto en las notas y el lector bíblico.</p>
+              </div>
+
+              <div class="font-size-control-row">
+                <div class="field-group" style="min-width: 220px; flex: 1;">
+                  <label class="field-label" for="settings-font-family">Fuente de lectura</label>
+                  <select class="select-control" id="settings-font-family">
+                    <option value="merriweather">Merriweather (Lectura editorial)</option>
+                    <option value="inter">Inter (Moderna y limpia)</option>
+                    <option value="roboto">Roboto (Compatibilidad clásica)</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <span class="field-label">Tamaño de letra</span>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-font-dec" aria-label="Reducir tamaño de letra">A-</button>
+                    <span class="badge" id="settings-font-size-label">17 px</span>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-font-inc" aria-label="Aumentar tamaño de letra">A+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="font-preview-box">
+                «Tu palabra es una lámpara para mi pie y una luz para mi camino.» — Salmos 119:105
+              </div>
+            </div>
+
+            <!-- Preferencias del editor -->
+            <div class="settings-card">
+              <div>
+                <h3 class="settings-card-title">Preferencias del editor</h3>
+                <p class="settings-card-desc">Comportamiento visual durante la toma de apuntes.</p>
+              </div>
+
+              <div class="toggle-row">
+                <div>
+                  <div style="font-size:0.9rem;font-weight:600;">Guardado automático visual</div>
+                  <div class="settings-card-desc">Muestra el estado de guardado en tiempo real al escribir.</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="pref-autosave" checked>
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+
+              <div class="toggle-row" style="border-top:1px solid var(--border-color);">
+                <div>
+                  <div style="font-size:0.9rem;font-weight:600;">Modo enfoque automático al escribir</div>
+                  <div class="settings-card-desc">Oculta la barra lateral en pantallas grandes para evitar distracciones.</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="pref-focus-auto">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Copias de seguridad -->
+            <div class="settings-card">
+              <div>
+                <h3 class="settings-card-title">Copias de seguridad</h3>
+                <p class="settings-card-desc">Exporta o restaura tus apuntes en formato JSON local cuando la persistencia esté conectada.</p>
+              </div>
+
+              <div class="backup-actions-row">
+                <button type="button" class="btn btn-secondary" id="btn-settings-export">
+                  <span data-icon="save:16"></span>
+                  <span>Exportar respaldo</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-settings-import">
+                  <span data-icon="upload:16"></span>
+                  <span>Restaurar respaldo</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Información de la aplicación -->
+            <div class="settings-card">
+              <div>
+                <h3 class="settings-card-title">Información de la aplicación</h3>
+                <p class="settings-card-desc">Detalles técnicos de la nueva arquitectura.</p>
+              </div>
+
+              <div class="app-info-grid">
+                <div class="app-info-item">
+                  <div class="app-info-label">Versión</div>
+                  <div class="app-info-value">TeoNotas 2.0 (Fase 2 · UI/UX)</div>
+                </div>
+                <div class="app-info-item">
+                  <div class="app-info-label">Funcionamiento</div>
+                  <div class="app-info-value">PWA Offline-First · Almacenamiento local</div>
+                </div>
+                <div class="app-info-item">
+                  <div class="app-info-label">Tecnología</div>
+                  <div class="app-info-value">HTML5, CSS3 modular y JavaScript nativo</div>
+                </div>
+                <div class="app-info-item">
+                  <div class="app-info-label">Privacidad</div>
+                  <div class="app-info-value">100% en tu dispositivo, sin servidores externos</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       NAVEGACIÓN INFERIOR MÓVIL
+       ================================================================== -->
+  <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
+    <button type="button" class="bottom-nav-btn is-active" data-nav="home">
+      <span class="bottom-nav-icon" data-icon="home:18"></span>
+      <span>Inicio</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="editor">
+      <span class="bottom-nav-icon" data-icon="edit:18"></span>
+      <span>Nueva nota</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="notes">
+      <span class="bottom-nav-icon" data-icon="notesList:18"></span>
+      <span>Mis notas</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="bible">
+      <span class="bottom-nav-icon" data-icon="book:18"></span>
+      <span>Biblia</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="settings">
+      <span class="bottom-nav-icon" data-icon="settings:18"></span>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+
+  <!-- ==================================================================
+       MODAL REUTILIZABLE: PERSONALIZAR NOMBRE DE SALUDO
+       ================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-profile" role="dialog" aria-modal="true" aria-labelledby="modal-profile-title">
+    <div class="modal-dialog">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-profile-title">Personalizar saludo</h3>
+          <p class="modal-subtitle">Opcional: guarda cómo deseas que te salude TeoNotas</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-profile" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <form id="form-profile-name">
+        <div class="modal-body">
+          <div class="field-group">
+            <label class="field-label" for="input-profile-name">Tu nombre o apodo</label>
+            <input type="text" class="input-control" id="input-profile-name" maxlength="35" placeholder="Ej. Sara, Daniel...">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-modal-close="modal-profile">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar nombre</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       MODAL REUTILIZABLE: INFORMACIÓN DE RESPALDO / FASE
+       ================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-info" role="dialog" aria-modal="true" aria-labelledby="modal-info-title">
+    <div class="modal-dialog">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-info-title">Información</h3>
+          <p class="modal-subtitle" id="modal-info-subtitle">TeoNotas 2.0</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-info" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-info-message" style="font-size:0.94rem;color:var(--text-secondary);line-height:1.55;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-modal-close="modal-info">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       MODAL REUTILIZABLE: CONFIRMACIÓN DE ACCIÓN IMPORTANTE
+       ================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+    <div class="modal-dialog" style="max-width:440px;">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-confirm-title">Confirmar acción</h3>
+          <p class="modal-subtitle" id="modal-confirm-subtitle">TeoNotas 2.0</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-confirm" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-confirm-message" style="font-size:0.94rem;color:var(--text-secondary);line-height:1.55;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-confirm-cancel" data-modal-close="modal-confirm">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-accept">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Notificaciones Visuales -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
