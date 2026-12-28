@@ -360,14 +360,36 @@
   background-color: var(--status-success);
 }
 
+.save-indicator[data-state="pending"],
 .save-indicator[data-state="editing"] {
   background-color: var(--color-accent-soft);
   color: var(--color-accent);
   border-color: transparent;
 }
 
+.save-indicator[data-state="pending"] .save-indicator-dot,
 .save-indicator[data-state="editing"] .save-indicator-dot {
   background-color: var(--color-accent);
+}
+
+.save-indicator[data-state="saving"] {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  border-color: transparent;
+}
+
+.save-indicator[data-state="saving"] .save-indicator-dot {
+  background-color: var(--color-primary);
+}
+
+.save-indicator[data-state="error"] {
+  background-color: var(--status-danger-soft);
+  color: var(--status-danger);
+  border-color: transparent;
+}
+
+.save-indicator[data-state="error"] .save-indicator-dot {
+  background-color: var(--status-danger);
 }
 
 /* 7. Menús desplegables y menús de acciones

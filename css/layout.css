@@ -381,6 +381,10 @@ body.focus-mode .view-section {
     display: none;
   }
 
+  body.keyboard-open .app-shell {
+    height: var(--vv-height, 100dvh);
+  }
+
   body.keyboard-open .app-views-container {
     padding-bottom: 0;
   }

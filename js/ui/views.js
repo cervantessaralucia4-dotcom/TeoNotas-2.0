@@ -2,25 +2,31 @@
  * Controlador de navegación y pantallas funcionales de TeoNotas 2.0 (Fase 3).
  */
 
-import { BIBLE_BOOKS, getVerseCount } from '../bible/bible-catalog.js';
 import { getMeetingTypeMeta } from '../core/meeting-types.js';
 import { PlatformBridge } from '../core/platform.js';
-import { escapeHtml, formatRelativeDateTime, getLocalDateInputValue } from '../core/sanitize.js';
+import { escapeHtml, formatRelativeDateTime } from '../core/sanitize.js';
+import { NoteEditorController } from '../editor/note-editor.js';
+import { BibleViewController } from './bible-view.js';
 import { ICONS } from './icons.js';
+import { LibraryViewController } from './library-view.js';
 import { createNoteCardElement } from './note-card.js';
+import { BibleReferenceModal } from './reference-modal.js';
 
 const VIEW_TITLES = {
   home: 'Inicio',
   editor: 'Nueva nota',
-  notes: 'Mis notas',
+  notes: 'Mi biblioteca',
   bible: 'Consultar Biblia',
   settings: 'Configuración'
 };
 
 export class ViewsController {
-  constructor({ uiState, notesRepo, eventBus, themeController, toast, modals, saveIndicator }) {
+  constructor({ uiState, notesRepo, collectionsRepo, bibleHistoryRepo, storageEngine = null, eventBus, themeController, toast, modals, saveIndicator }) {
     this.uiState = uiState;
     this.notesRepo = notesRepo;
+    this.collectionsRepo = collectionsRepo;
+    this.bibleHistoryRepo = bibleHistoryRepo;
+    this.storageEngine = storageEngine;
     this.eventBus = eventBus;
     this.themeController = themeController;
     this.toast = toast;
@@ -28,27 +34,77 @@ export class ViewsController {
     this.saveIndicator = saveIndicator;
 
     this.currentView = 'home';
-    this.activeNoteId = null;
-    this.editorSaveTimer = null;
-    this.hasPendingEditorChanges = false;
-    this.isFavoriteDraft = false;
+    this.previousView = 'home';
     this.homeSearchQuery = '';
 
-    this.notesFilters = {
-      search: '',
-      category: 'all',
-      date: 'all',
-      sort: 'recent',
-      favoritesOnly: false,
-      layout: 'grid'
-    };
+    this.referenceModal = new BibleReferenceModal({
+      modals: this.modals,
+      prefs: this.themeController.prefs,
+      historyRepo: this.bibleHistoryRepo,
+      toast: this.toast,
+      onOpenInBible: (refData) => this.openBibleAtReference(refData),
+      onCloseRestoreEditor: () => {
+        if (this.currentView === 'editor') {
+          this.editor.formatting?.restoreSelection();
+        }
+      }
+    });
 
-    this.bibleState = {
-      testament: 'ALL',
-      search: '',
-      selectedBook: BIBLE_BOOKS[0],
-      selectedChapter: 1
-    };
+    this.editor = new NoteEditorController({
+      notesRepo: this.notesRepo,
+      themeController: this.themeController,
+      toast: this.toast,
+      modals: this.modals,
+      saveIndicator: this.saveIndicator,
+      onRequestExit: () => {
+        const backTarget = this.previousView && this.previousView !== 'editor' ? this.previousView : 'home';
+        this.navigateTo(backTarget);
+      },
+      onNavigateBible: () => {
+        this.bibleView.loadReference({
+          bookId: this.bibleView.state.selectedBook.id,
+          chapter: this.bibleView.state.selectedChapter,
+          fromNote: true
+        });
+        this.navigateTo('bible');
+      },
+      onSelectReference: (refData) => this.referenceModal.open(refData)
+    });
+
+    this.bibleView = new BibleViewController({
+      uiState: this.uiState,
+      prefs: this.themeController.prefs,
+      notesRepo: this.notesRepo,
+      historyRepo: this.bibleHistoryRepo,
+      eventBus: this.eventBus,
+      toast: this.toast,
+      modals: this.modals,
+      onReturnToNote: () => {
+        this.navigateTo('editor');
+        setTimeout(() => {
+          this.editor.writingArea?.focus();
+          this.editor.formatting?.restoreSelection();
+        }, 40);
+      }
+    });
+
+    this.libraryView = new LibraryViewController({
+      notesRepo: this.notesRepo,
+      collectionsRepo: this.collectionsRepo,
+      eventBus: this.eventBus,
+      toast: this.toast,
+      modals: this.modals,
+      onCreateNote: (meetingType) => this.createNewNote(meetingType),
+      onOpenNote: (id) => this.openNoteInEditor(id),
+      onToggleFavorite: (id) => this.handleToggleFavorite(id),
+      onAfterDeleteNote: (deletedId) => {
+        if (this.editor.activeNoteId === deletedId) {
+          this.editor.activeNoteId = null;
+          this.editor.hasPendingChanges = false;
+          this.editor.clearFields(false);
+        }
+      }
+    });
   }
 
   init() {
@@ -70,15 +126,21 @@ export class ViewsController {
       if (!document.hidden) {
         this.refreshGreetingAndDate();
       } else {
-        this.flushPendingEditorSave();
+        this.editor.flush();
       }
     });
-    window.addEventListener('beforeunload', () => this.flushPendingEditorSave());
+    window.addEventListener('beforeunload', () => this.editor.flush());
 
     PlatformBridge.registerBackHandler(() => {
       const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
       if (openModal) {
         openModal.classList.add('hidden');
+        return;
+      }
+      if (this.currentView === 'editor') {
+        this.editor.flush();
+        const backTarget = this.previousView && this.previousView !== 'editor' ? this.previousView : 'home';
+        this.navigateTo(backTarget);
         return;
       }
       if (this.currentView !== 'home') {
@@ -90,7 +152,27 @@ export class ViewsController {
   bindRepoEvents() {
     this.eventBus?.on('notes:changed', () => {
       this.refreshDashboardData();
-      this.renderNotesLibrary();
+    });
+    this.eventBus?.on('storage:migration', ({ state, message }) => {
+      const statusText = document.getElementById('home-storage-status-text');
+      const statusBadge = document.getElementById('home-storage-badge');
+      if (statusText && message) statusText.textContent = state === 'migrating' ? 'Migrando datos...' : message;
+      if (statusBadge && state === 'error') {
+        statusBadge.classList.remove('badge-success');
+        statusBadge.classList.add('badge-accent');
+      }
+      if (state === 'completed') {
+        this.refreshDashboardData();
+      }
+    });
+    this.eventBus?.on('storage:error', () => {
+      const statusBadge = document.getElementById('home-storage-badge');
+      const statusText = document.getElementById('home-storage-status-text');
+      if (statusText) statusText.textContent = 'Error de almacenamiento';
+      if (statusBadge) {
+        statusBadge.classList.remove('badge-success');
+        statusBadge.classList.add('badge-accent');
+      }
     });
   }
 
@@ -108,7 +190,7 @@ export class ViewsController {
           return;
         }
 
-        if (target === 'editor' && !this.activeNoteId) {
+        if (target === 'editor' && !this.editor.activeNoteId) {
           const notes = this.notesRepo.listNotes().data;
           if (notes.length > 0) {
             this.openNoteInEditor(notes[0].id);
@@ -127,7 +209,11 @@ export class ViewsController {
     if (!VIEW_TITLES[viewName]) return;
 
     if (this.currentView === 'editor' && viewName !== 'editor') {
-      this.flushPendingEditorSave();
+      this.editor.flush();
+    }
+
+    if (viewName === 'editor' && this.currentView !== 'editor') {
+      this.previousView = this.currentView;
     }
 
     this.currentView = viewName;
@@ -154,7 +240,7 @@ export class ViewsController {
       this.refreshGreetingAndDate();
       this.refreshDashboardData();
     } else if (viewName === 'notes') {
-      this.renderNotesLibrary();
+      this.libraryView.render();
     }
 
     if (viewName === 'editor' && this.themeController.prefs.autoFocus) {
@@ -187,8 +273,7 @@ export class ViewsController {
     });
 
     document.getElementById('btn-home-all-notes')?.addEventListener('click', () => {
-      this.notesFilters.favoritesOnly = false;
-      this.syncNotesFilterUI();
+      this.libraryView.setSubView('all');
       this.navigateTo('notes');
     });
 
@@ -197,9 +282,7 @@ export class ViewsController {
     });
 
     document.getElementById('btn-home-favorites')?.addEventListener('click', () => {
-      this.notesFilters.favoritesOnly = true;
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
+      this.libraryView.setSubView('favorites');
       this.navigateTo('notes');
     });
 
@@ -268,7 +351,11 @@ export class ViewsController {
     const storageStatus = this.notesRepo.getStorageStatus();
     const statusBadge = document.getElementById('home-storage-badge');
     const statusText = document.getElementById('home-storage-status-text');
+    const settingsEngineLabel = document.getElementById('settings-storage-engine-label');
     if (statusText) statusText.textContent = storageStatus.label;
+    if (settingsEngineLabel) {
+      settingsEngineLabel.textContent = `PWA Offline-First · ${storageStatus.engineName || 'Almacenamiento local'}`;
+    }
     if (statusBadge) {
       statusBadge.classList.toggle('badge-success', storageStatus.available);
       statusBadge.classList.toggle('badge-accent', !storageStatus.available);
@@ -372,7 +459,7 @@ export class ViewsController {
     }
 
     panel.classList.remove('hidden');
-    const matches = this.notesRepo.searchNotes(query, notesList);
+    const matches = this.notesRepo.searchNotes(query, notesList, { collectionsRepo: this.collectionsRepo });
     panel.innerHTML = '';
 
     const header = document.createElement('div');
@@ -416,34 +503,26 @@ export class ViewsController {
      Creación, Apertura y Favoritos
      ------------------------------------------------------------------------ */
   createNewNote(meetingType = 'fin_semana') {
-    this.flushPendingEditorSave();
-    const res = this.notesRepo.createEmptyNote(meetingType);
-    if (!res.ok || !res.data) {
-      this.toast.show(res.error || 'No se pudo crear la nota', 'accent');
-      return null;
-    }
+    const created = this.editor.createNewNote(meetingType);
+    if (!created) return null;
 
-    this.loadNoteIntoEditor(res.data);
-    this.saveIndicator.setState('saved', 'Nueva nota creada');
     this.navigateTo('editor');
-
     const titleEl = document.getElementById('editor-title-input');
     setTimeout(() => titleEl?.focus(), 60);
 
     this.toast.show(`Nueva nota lista (${getMeetingTypeMeta(meetingType).shortLabel})`);
-    return res.data;
+    return created;
   }
 
   openNoteInEditor(noteId) {
-    this.flushPendingEditorSave();
+    this.editor.flush();
     const note = this.notesRepo.getById(noteId);
     if (!note) {
       this.toast.show('La nota seleccionada no está disponible', 'accent');
       return;
     }
 
-    this.loadNoteIntoEditor(note);
-    this.saveIndicator.setState('saved', 'Nota cargada');
+    this.editor.loadNote(note);
     this.navigateTo('editor');
   }
 
@@ -454,679 +533,53 @@ export class ViewsController {
       return;
     }
 
-    if (this.activeNoteId === noteId) {
-      this.syncEditorFavoriteButton(res.data.isFavorite);
+    if (this.editor.activeNoteId === noteId) {
+      this.editor.syncFavoriteButton(res.data.isFavorite);
     }
 
     this.toast.show(res.data.isFavorite ? 'Añadida a favoritas' : 'Quitada de favoritas');
   }
 
   /* ------------------------------------------------------------------------
-     B. Editor (Conectado al repositorio sin perder cambios al salir)
+     B. Editor (Delegado a NoteEditorController)
      ------------------------------------------------------------------------ */
   initEditorView() {
-    const meetingSelect = document.getElementById('editor-meeting-type');
-    const dateInput = document.getElementById('editor-date-input');
-    const favBtn = document.getElementById('btn-editor-favorite');
-    const writingArea = document.getElementById('editor-writing-area');
-
-    if (dateInput && !dateInput.value) {
-      dateInput.value = getLocalDateInputValue();
-    }
-
-    meetingSelect?.addEventListener('change', (e) => {
-      this.updateEditorTypeBadge(e.target.value);
-      this.scheduleEditorSave();
-    });
-
-    [
-      'editor-title-input',
-      'editor-date-input',
-      'editor-speaker-input',
-      'editor-location-input',
-      'editor-base-ref',
-      'editor-base-text',
-      'editor-summary-input',
-      'editor-application-input'
-    ].forEach((id) => {
-      document.getElementById(id)?.addEventListener('input', () => this.scheduleEditorSave());
-    });
-
-    writingArea?.addEventListener('input', () => this.scheduleEditorSave());
-
-    favBtn?.addEventListener('click', () => {
-      if (!this.activeNoteId) {
-        this.isFavoriteDraft = !this.isFavoriteDraft;
-        this.syncEditorFavoriteButton(this.isFavoriteDraft);
-        this.scheduleEditorSave();
-        return;
-      }
-      this.flushPendingEditorSave();
-      this.handleToggleFavorite(this.activeNoteId);
-    });
-
-    document.getElementById('btn-editor-save')?.addEventListener('click', () => {
-      const saved = this.saveActiveEditorNote();
-      if (saved) {
-        this.toast.show('Nota guardada localmente');
-      }
-    });
-
-    document.getElementById('btn-editor-open-bible')?.addEventListener('click', () => {
-      this.navigateTo('bible');
-    });
-
-    document.getElementById('btn-editor-focus-action')?.addEventListener('click', () => {
-      const enabled = this.themeController.toggleFocusMode();
-      this.toast.show(enabled ? 'Modo enfoque activado' : 'Modo enfoque desactivado');
-    });
-
-    document.getElementById('btn-editor-print-action')?.addEventListener('click', () => {
-      this.flushPendingEditorSave();
-      const res = PlatformBridge.printDocument();
-      if (!res.supported && res.reason) {
-        this.toast.show(res.reason, 'accent');
-      }
-    });
-
-    document.getElementById('btn-editor-clear-action')?.addEventListener('click', () => {
-      this.modals.confirm({
-        title: 'Limpiar campos de la nota',
-        subtitle: 'Acción reversible antes de guardar o editable',
-        message: '¿Deseas vaciar el contenido actual de los campos de esta nota?',
-        confirmLabel: 'Limpiar campos',
-        onConfirm: () => this.clearEditorFields()
-      });
-    });
-
-    document.getElementById('btn-editor-delete-action')?.addEventListener('click', () => {
-      if (!this.activeNoteId) return;
-      const note = this.notesRepo.getById(this.activeNoteId);
-      const label = note?.title?.trim() || 'Nota sin título';
-      this.modals.confirm({
-        title: 'Eliminar nota',
-        subtitle: 'Esta acción no se puede deshacer',
-        message: `¿Seguro que deseas eliminar permanentemente «${label}» de tu dispositivo?`,
-        confirmLabel: 'Eliminar',
-        onConfirm: () => {
-          const res = this.notesRepo.deleteNote(this.activeNoteId);
-          if (res.ok) {
-            this.activeNoteId = null;
-            this.hasPendingEditorChanges = false;
-            this.clearEditorFields(false);
-            this.toast.show('Nota eliminada');
-            this.navigateTo('home');
-          } else {
-            this.toast.show(res.error || 'No se pudo eliminar la nota', 'accent');
-          }
-        }
-      });
-    });
-
-    // Barra de formato básica
-    document.querySelectorAll('[data-editor-cmd]').forEach((btn) => {
-      btn.addEventListener('mousedown', (e) => e.preventDefault());
-      btn.addEventListener('click', () => {
-        const cmd = btn.getAttribute('data-editor-cmd');
-        if (!cmd || !writingArea) return;
-        writingArea.focus();
-        document.execCommand(cmd, false, null);
-        this.scheduleEditorSave();
-      });
-    });
-
-    document.querySelectorAll('[data-editor-block]').forEach((btn) => {
-      btn.addEventListener('mousedown', (e) => e.preventDefault());
-      btn.addEventListener('click', () => {
-        const tag = btn.getAttribute('data-editor-block');
-        if (!tag || !writingArea) return;
-        writingArea.focus();
-        document.execCommand('formatBlock', false, tag);
-        this.scheduleEditorSave();
-      });
-    });
+    this.referenceModal.init();
+    this.editor.init();
   }
 
-  loadNoteIntoEditor(note) {
-    this.activeNoteId = note.id;
-    this.hasPendingEditorChanges = false;
-    clearTimeout(this.editorSaveTimer);
-
-    const setVal = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.value = val ?? '';
-    };
-
-    setVal('editor-title-input', note.title);
-    setVal('editor-meeting-type', note.meetingType || 'fin_semana');
-    setVal('editor-date-input', note.meetingDate || getLocalDateInputValue());
-    setVal('editor-speaker-input', note.speaker);
-    setVal('editor-location-input', note.location);
-    setVal('editor-base-ref', note.mainBibleText?.ref || '');
-    setVal('editor-base-text', note.mainBibleText?.text || '');
-    setVal('editor-summary-input', note.summary);
-    setVal('editor-application-input', note.personalApplication);
-
-    const writingArea = document.getElementById('editor-writing-area');
-    if (writingArea) {
-      writingArea.innerHTML = note.content || '';
-    }
-
-    this.updateEditorTypeBadge(note.meetingType || 'fin_semana');
-    this.syncEditorFavoriteButton(Boolean(note.isFavorite));
-  }
-
-  collectEditorPayload() {
-    const existing = this.activeNoteId ? this.notesRepo.getById(this.activeNoteId) : null;
-    const getVal = (id) => document.getElementById(id)?.value || '';
-    const writingArea = document.getElementById('editor-writing-area');
-
-    const baseRef = getVal('editor-base-ref').trim();
-    const refs = new Set(existing?.references || []);
-    if (baseRef) refs.add(baseRef);
-
-    return {
-      ...(existing || {}),
-      id: this.activeNoteId || undefined,
-      title: getVal('editor-title-input').trim(),
-      meetingType: getVal('editor-meeting-type') || 'fin_semana',
-      meetingDate: getVal('editor-date-input') || getLocalDateInputValue(),
-      speaker: getVal('editor-speaker-input').trim(),
-      location: getVal('editor-location-input').trim(),
-      mainBibleText: {
-        ref: baseRef,
-        text: getVal('editor-base-text').trim()
-      },
-      content: writingArea ? writingArea.innerHTML : '',
-      summary: getVal('editor-summary-input').trim(),
-      personalApplication: getVal('editor-application-input').trim(),
-      references: Array.from(refs),
-      isFavorite: existing ? Boolean(existing.isFavorite) : this.isFavoriteDraft,
-      createdAt: existing?.createdAt || new Date().toISOString()
-    };
-  }
-
-  scheduleEditorSave() {
-    this.hasPendingEditorChanges = true;
-    if (this.themeController.prefs.autoSaveVisual) {
-      this.saveIndicator.setState('editing', 'Guardando cambios...');
-    }
-    clearTimeout(this.editorSaveTimer);
-    this.editorSaveTimer = setTimeout(() => {
-      this.saveActiveEditorNote();
-    }, 350);
-  }
-
-  flushPendingEditorSave() {
-    clearTimeout(this.editorSaveTimer);
-    if (this.hasPendingEditorChanges || (this.currentView === 'editor' && this.activeNoteId)) {
-      this.saveActiveEditorNote();
-    }
-  }
-
-  saveActiveEditorNote() {
-    if (!this.activeNoteId && !this.hasPendingEditorChanges) return null;
-
-    const payload = this.collectEditorPayload();
-    const res = this.notesRepo.saveNote(payload);
-    if (!res.ok || !res.data) {
-      this.saveIndicator.setState('idle', 'Error al guardar');
-      this.toast.show(res.error || 'No se pudo guardar la nota', 'accent');
-      return null;
-    }
-
-    this.activeNoteId = res.data.id;
-    this.hasPendingEditorChanges = false;
-    this.saveIndicator.setState('saved', 'Guardado localmente');
-    return res.data;
-  }
-
-  syncEditorFavoriteButton(isFav) {
-    this.isFavoriteDraft = Boolean(isFav);
-    const favBtn = document.getElementById('btn-editor-favorite');
-    if (!favBtn) return;
-    favBtn.setAttribute('aria-pressed', String(this.isFavoriteDraft));
-    favBtn.classList.toggle('is-active', this.isFavoriteDraft);
-    favBtn.innerHTML = this.isFavoriteDraft ? ICONS.starFilled(18) : ICONS.star(18);
-  }
-
-  updateEditorTypeBadge(type) {
-    const badge = document.getElementById('editor-type-badge');
-    if (badge) {
-      badge.textContent = getMeetingTypeMeta(type).shortLabel;
-    }
-  }
-
-  clearEditorFields(persist = true) {
-    [
-      'editor-title-input',
-      'editor-speaker-input',
-      'editor-location-input',
-      'editor-base-ref',
-      'editor-base-text',
-      'editor-summary-input',
-      'editor-application-input'
-    ].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
+  openBibleAtReference(refData) {
+    if (!refData?.book) return;
+    this.editor.flush();
+    const verseStart = refData.verses?.[0] || null;
+    const verseEnd = refData.verses?.length > 1 ? refData.verses[refData.verses.length - 1] : null;
+    this.bibleView.loadReference({
+      book: refData.book,
+      chapter: refData.chapter || 1,
+      verseStart,
+      verseEnd,
+      fromNote: true,
+      recordHistory: true
     });
-
-    const writingArea = document.getElementById('editor-writing-area');
-    if (writingArea) writingArea.innerHTML = '';
-
-    if (persist && this.activeNoteId) {
-      this.saveActiveEditorNote();
-      this.toast.show('Campos limpiados');
-    } else {
-      this.saveIndicator.setState('idle', 'Borrador limpio');
-    }
+    this.navigateTo('bible');
   }
 
   /* ------------------------------------------------------------------------
-     C. Mis notas (Biblioteca conectada a NotesRepository)
+     C. Mi biblioteca (Delegado a LibraryViewController)
      ------------------------------------------------------------------------ */
   initNotesView() {
-    const searchInput = document.getElementById('notes-search-input');
-    const clearBtn = document.getElementById('btn-notes-search-clear');
-    const categorySelect = document.getElementById('notes-category-select');
-    const dateSelect = document.getElementById('notes-date-select');
-    const sortSelect = document.getElementById('notes-sort-select');
-    const favToggle = document.getElementById('btn-notes-favorites-toggle');
-    const resetBtn = document.getElementById('btn-notes-reset-filters');
-
-    document.getElementById('btn-notes-new-note')?.addEventListener('click', () => {
-      this.createNewNote('fin_semana');
-    });
-
-    searchInput?.addEventListener('input', (e) => {
-      this.notesFilters.search = e.target.value.trim();
-      clearBtn?.classList.toggle('hidden', !this.notesFilters.search);
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-    });
-
-    clearBtn?.addEventListener('click', () => {
-      if (searchInput) searchInput.value = '';
-      this.notesFilters.search = '';
-      clearBtn.classList.add('hidden');
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-    });
-
-    categorySelect?.addEventListener('change', (e) => {
-      this.notesFilters.category = e.target.value;
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-    });
-
-    dateSelect?.addEventListener('change', (e) => {
-      this.notesFilters.date = e.target.value;
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-    });
-
-    sortSelect?.addEventListener('change', (e) => {
-      this.notesFilters.sort = e.target.value;
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-    });
-
-    favToggle?.addEventListener('click', () => {
-      this.notesFilters.favoritesOnly = !this.notesFilters.favoritesOnly;
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-    });
-
-    document.querySelectorAll('[data-notes-layout]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.notesFilters.layout = btn.getAttribute('data-notes-layout');
-        this.syncNotesFilterUI();
-        this.renderNotesLibrary();
-      });
-    });
-
-    resetBtn?.addEventListener('click', () => {
-      this.notesFilters = {
-        search: '',
-        category: 'all',
-        date: 'all',
-        sort: 'recent',
-        favoritesOnly: false,
-        layout: this.notesFilters.layout
-      };
-      if (searchInput) searchInput.value = '';
-      clearBtn?.classList.add('hidden');
-      if (categorySelect) categorySelect.value = 'all';
-      if (dateSelect) dateSelect.value = 'all';
-      if (sortSelect) sortSelect.value = 'recent';
-      this.syncNotesFilterUI();
-      this.renderNotesLibrary();
-      this.toast.show('Filtros restablecidos');
-    });
-
-    this.syncNotesFilterUI();
-  }
-
-  getFilteredLibraryNotes() {
-    const { search, category, date, sort, favoritesOnly } = this.notesFilters;
-    let notes = this.notesRepo.listNotes().data;
-
-    if (search) {
-      notes = this.notesRepo.searchNotes(search, notes);
-    }
-
-    if (category !== 'all') {
-      notes = notes.filter((n) => n.meetingType === category);
-    }
-
-    if (favoritesOnly) {
-      notes = notes.filter((n) => n.isFavorite);
-    }
-
-    if (date !== 'all') {
-      const now = new Date();
-      notes = notes.filter((n) => {
-        const d = new Date(n.meetingDate ? `${n.meetingDate}T12:00:00` : n.createdAt);
-        if (Number.isNaN(d.getTime())) return false;
-        if (date === 'today') {
-          return d.toDateString() === now.toDateString();
-        }
-        if (date === 'week') {
-          return now.getTime() - d.getTime() <= 7 * 86400000;
-        }
-        if (date === 'month') {
-          return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-        }
-        if (date === 'year') {
-          return d.getFullYear() === now.getFullYear();
-        }
-        return true;
-      });
-    }
-
-    if (sort === 'oldest') {
-      notes = [...notes].sort((a, b) => new Date(a.updatedAt) - new Date(b.updatedAt));
-    } else if (sort === 'title') {
-      notes = [...notes].sort((a, b) =>
-        (a.title || 'Nota sin título').localeCompare(b.title || 'Nota sin título', 'es')
-      );
-    } else {
-      notes = [...notes].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-    }
-
-    return notes;
+    this.libraryView.init();
   }
 
   renderNotesLibrary() {
-    const container = document.getElementById('notes-library-container');
-    const summaryEl = document.getElementById('notes-filter-summary');
-    if (!container) return;
-
-    const filtered = this.getFilteredLibraryNotes();
-    if (summaryEl) {
-      summaryEl.textContent = `Mostrando ${filtered.length} nota(s)`;
-    }
-
-    container.innerHTML = '';
-    if (filtered.length === 0) {
-      const hasActiveFilters = Boolean(
-        this.notesFilters.search ||
-        this.notesFilters.category !== 'all' ||
-        this.notesFilters.date !== 'all' ||
-        this.notesFilters.favoritesOnly
-      );
-
-      const empty = document.createElement('div');
-      empty.className = 'empty-state';
-      empty.innerHTML = `
-        <div class="empty-state-icon">${ICONS.notesList(24)}</div>
-        <h3 class="empty-state-title">${hasActiveFilters ? 'Sin coincidencias con los filtros actuales' : 'No hay notas guardadas todavía'}</h3>
-        <p class="empty-state-desc">
-          ${hasActiveFilters
-            ? 'Prueba cambiando los criterios de búsqueda o limpia los filtros para ver todas tus notas.'
-            : 'Crea tu primer apunte y quedará guardado automáticamente en el almacenamiento local de tu dispositivo.'}
-        </p>
-        <button type="button" class="btn btn-primary" id="btn-library-empty-action">
-          ${ICONS.plus(16)}
-          <span>Crear nueva nota</span>
-        </button>
-      `;
-      container.appendChild(empty);
-      container.querySelector('#btn-library-empty-action')?.addEventListener('click', () => {
-        this.createNewNote('fin_semana');
-      });
-      return;
-    }
-
-    const grid = document.createElement('div');
-    grid.className = `notes-grid ${this.notesFilters.layout === 'list' ? 'is-list-mode' : ''}`;
-
-    filtered.forEach((note) => {
-      grid.appendChild(
-        createNoteCardElement(note, {
-          onOpen: (id) => this.openNoteInEditor(id),
-          onToggleFavorite: (id) => this.handleToggleFavorite(id),
-          onDelete: (targetNote) => {
-            const label = targetNote.title?.trim() || 'Nota sin título';
-            this.modals.confirm({
-              title: 'Eliminar nota',
-              subtitle: 'Confirmación requerida',
-              message: `¿Deseas eliminar definitivamente «${label}»?`,
-              confirmLabel: 'Eliminar',
-              onConfirm: () => {
-                const res = this.notesRepo.deleteNote(targetNote.id);
-                if (res.ok) {
-                  if (this.activeNoteId === targetNote.id) {
-                    this.activeNoteId = null;
-                    this.hasPendingEditorChanges = false;
-                    this.clearEditorFields(false);
-                  }
-                  this.toast.show('Nota eliminada');
-                } else {
-                  this.toast.show(res.error || 'No se pudo eliminar', 'accent');
-                }
-              }
-            });
-          }
-        })
-      );
-    });
-
-    container.appendChild(grid);
-  }
-
-  syncNotesFilterUI() {
-    const { search, category, date, favoritesOnly, layout } = this.notesFilters;
-    const favToggle = document.getElementById('btn-notes-favorites-toggle');
-    const resetBtn = document.getElementById('btn-notes-reset-filters');
-    const badgeEl = document.getElementById('notes-active-filters-badge');
-
-    if (favToggle) {
-      favToggle.classList.toggle('is-active', favoritesOnly);
-      favToggle.setAttribute('aria-pressed', String(favoritesOnly));
-    }
-
-    document.querySelectorAll('[data-notes-layout]').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.getAttribute('data-notes-layout') === layout);
-    });
-
-    const activeCount = [
-      Boolean(search),
-      category !== 'all',
-      date !== 'all',
-      favoritesOnly
-    ].filter(Boolean).length;
-
-    resetBtn?.classList.toggle('hidden', activeCount === 0);
-
-    if (badgeEl) {
-      badgeEl.textContent = activeCount > 0 ? `${activeCount} filtro(s) activo(s)` : 'Sin filtros activos';
-      badgeEl.classList.toggle('badge-primary', activeCount > 0);
-    }
+    this.libraryView.render();
   }
 
   /* ------------------------------------------------------------------------
-     D. Consultar Biblia
+     D. Consultar Biblia (Delegado a BibleViewController)
      ------------------------------------------------------------------------ */
   initBibleView() {
-    const searchInput = document.getElementById('bible-book-search');
-    const clearBtn = document.getElementById('btn-bible-search-clear');
-
-    searchInput?.addEventListener('input', (e) => {
-      this.bibleState.search = e.target.value.trim();
-      clearBtn?.classList.toggle('hidden', !this.bibleState.search);
-      this.renderBibleBooks();
-    });
-
-    clearBtn?.addEventListener('click', () => {
-      if (searchInput) searchInput.value = '';
-      this.bibleState.search = '';
-      clearBtn.classList.add('hidden');
-      this.renderBibleBooks();
-    });
-
-    document.querySelectorAll('[data-bible-testament]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        this.bibleState.testament = tab.getAttribute('data-bible-testament');
-        document.querySelectorAll('[data-bible-testament]').forEach((t) => {
-          t.classList.toggle('is-active', t === tab);
-        });
-        this.renderBibleBooks();
-      });
-    });
-
-    document.getElementById('btn-bible-prev-chapter')?.addEventListener('click', () => {
-      this.stepBibleChapter(-1);
-    });
-
-    document.getElementById('btn-bible-next-chapter')?.addEventListener('click', () => {
-      this.stepBibleChapter(1);
-    });
-
-    this.renderBibleBooks();
-    this.renderBibleChapters();
-    this.renderBibleReaderHeader();
-  }
-
-  renderBibleBooks() {
-    const container = document.getElementById('bible-books-list');
-    if (!container) return;
-
-    const queryNorm = this.bibleState.search
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-
-    const filtered = BIBLE_BOOKS.filter((book) => {
-      if (this.bibleState.testament !== 'ALL' && book.testament !== this.bibleState.testament) {
-        return false;
-      }
-      if (!queryNorm) return true;
-      const nameNorm = book.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const abbrevNorm = book.abbrev.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      return nameNorm.includes(queryNorm) || abbrevNorm.includes(queryNorm);
-    });
-
-    container.innerHTML = '';
-    if (filtered.length === 0) {
-      const empty = document.createElement('div');
-      empty.style.cssText = 'grid-column: 1 / -1; padding: 0.75rem; font-size: 0.8rem; color: var(--text-secondary); text-align: center;';
-      empty.textContent = 'No se encontraron libros con esa búsqueda.';
-      container.appendChild(empty);
-      return;
-    }
-
-    filtered.forEach((book) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `bible-book-btn ${this.bibleState.selectedBook.id === book.id ? 'is-active' : ''}`;
-      btn.textContent = book.name;
-      btn.title = `${book.name} (${book.chapters} capítulos)`;
-      btn.addEventListener('click', () => {
-        this.bibleState.selectedBook = book;
-        this.bibleState.selectedChapter = 1;
-        this.renderBibleBooks();
-        this.renderBibleChapters();
-        this.renderBibleReaderHeader();
-      });
-      container.appendChild(btn);
-    });
-  }
-
-  renderBibleChapters() {
-    const grid = document.getElementById('bible-chapters-grid');
-    const label = document.getElementById('bible-chapters-label');
-    if (!grid) return;
-
-    const book = this.bibleState.selectedBook;
-    if (label) {
-      label.textContent = `Capítulos de ${book.name} (${book.chapters})`;
-    }
-
-    grid.innerHTML = '';
-    for (let ch = 1; ch <= book.chapters; ch += 1) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `bible-chapter-btn ${this.bibleState.selectedChapter === ch ? 'is-active' : ''}`;
-      btn.textContent = String(ch);
-      btn.addEventListener('click', () => {
-        this.bibleState.selectedChapter = ch;
-        this.renderBibleChapters();
-        this.renderBibleReaderHeader();
-      });
-      grid.appendChild(btn);
-    }
-  }
-
-  stepBibleChapter(delta) {
-    const book = this.bibleState.selectedBook;
-    const next = this.bibleState.selectedChapter + delta;
-    if (next >= 1 && next <= book.chapters) {
-      this.bibleState.selectedChapter = next;
-      this.renderBibleChapters();
-      this.renderBibleReaderHeader();
-      return;
-    }
-
-    const currentIdx = BIBLE_BOOKS.findIndex((b) => b.id === book.id);
-    if (delta > 0 && currentIdx < BIBLE_BOOKS.length - 1) {
-      this.bibleState.selectedBook = BIBLE_BOOKS[currentIdx + 1];
-      this.bibleState.selectedChapter = 1;
-    } else if (delta < 0 && currentIdx > 0) {
-      const prevBook = BIBLE_BOOKS[currentIdx - 1];
-      this.bibleState.selectedBook = prevBook;
-      this.bibleState.selectedChapter = prevBook.chapters;
-    } else {
-      return;
-    }
-
-    this.renderBibleBooks();
-    this.renderBibleChapters();
-    this.renderBibleReaderHeader();
-  }
-
-  renderBibleReaderHeader() {
-    const book = this.bibleState.selectedBook;
-    const chapter = this.bibleState.selectedChapter;
-    const versesCount = getVerseCount(book.id, chapter);
-    const refText = `${book.name} ${chapter}`;
-
-    const titleEl = document.getElementById('bible-reader-title');
-    const subEl = document.getElementById('bible-reader-subtitle');
-    const testBadge = document.getElementById('bible-book-testament-badge');
-    const abbrevBadge = document.getElementById('bible-book-abbrev-badge');
-    const refPreview = document.getElementById('bible-reader-ref-preview');
-
-    if (titleEl) titleEl.textContent = refText;
-    if (subEl) subEl.textContent = `${versesCount} versículos en este capítulo`;
-    if (testBadge) testBadge.textContent = book.testament === 'AT' ? 'Escrituras Hebreas' : 'Escrituras Griegas';
-    if (abbrevBadge) abbrevBadge.textContent = book.abbrev;
-    if (refPreview) refPreview.textContent = refText;
-
-    const prevBtn = document.getElementById('btn-bible-prev-chapter');
-    const nextBtn = document.getElementById('btn-bible-next-chapter');
-    if (prevBtn) prevBtn.disabled = book.id === 1 && chapter === 1;
-    if (nextBtn) nextBtn.disabled = book.id === 66 && chapter === book.chapters;
+    this.bibleView.init();
   }
 
   /* ------------------------------------------------------------------------

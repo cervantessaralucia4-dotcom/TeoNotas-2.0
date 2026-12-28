@@ -15,6 +15,78 @@ export function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (ch) => ENTITY_MAP[ch]);
 }
 
+const ALLOWED_RICH_TAGS = new Set([
+  'p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', 'ul', 'ol', 'li', 'h2', 'h3', 'blockquote', 'span'
+]);
+
+const STRIP_WITH_CONTENT_TAGS = new Set([
+  'script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'noscript', 'template'
+]);
+
+/**
+ * Sanitiza HTML enriquecido del editor eliminando scripts, manejadores de eventos y etiquetas inseguras.
+ */
+export function sanitizeRichHtml(html) {
+  if (!html) return '';
+  const raw = String(html);
+
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const template = document.createElement('template');
+    template.innerHTML = raw;
+
+    const cleanNode = (node) => {
+      const children = Array.from(node.childNodes);
+      for (const child of children) {
+        if (child.nodeType === 3) continue; // Text node
+        if (child.nodeType !== 1) {
+          child.remove();
+          continue;
+        }
+        const tag = child.tagName.toLowerCase();
+        if (STRIP_WITH_CONTENT_TAGS.has(tag)) {
+          child.remove();
+          continue;
+        }
+        cleanNode(child);
+        if (!ALLOWED_RICH_TAGS.has(tag)) {
+          const frag = document.createDocumentFragment();
+          while (child.firstChild) frag.appendChild(child.firstChild);
+          child.replaceWith(frag);
+          continue;
+        }
+        // Conservar únicamente atributos seguros (class y data-ref / data-book-id / etc. para Fase 5)
+        for (const attr of Array.from(child.attributes)) {
+          const name = attr.name.toLowerCase();
+          const isSafeData = /^data-[a-z0-9-]+$/.test(name);
+          if (name !== 'class' && !isSafeData) {
+            child.removeAttribute(attr.name);
+          }
+        }
+      }
+    };
+
+    cleanNode(template.content);
+    return template.innerHTML;
+  }
+
+  // Fallback seguro sin DOM (entornos Node / SSR)
+  let cleaned = raw.replace(/<\s*(script|style|iframe|object|embed|svg)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
+  cleaned = cleaned.replace(/<\/?([a-z0-9-]+)([^>]*)>/gi, (full, tagName, attrs) => {
+    const tag = tagName.toLowerCase();
+    if (!ALLOWED_RICH_TAGS.has(tag)) return '';
+    if (full.startsWith('</')) return `</${tag}>`;
+    if (tag === 'br') return '<br>';
+    const safeAttrs = [];
+    const attrMatches = attrs.matchAll(/\s(class|data-[a-z0-9-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi);
+    for (const m of attrMatches) {
+      const val = (m[2] ?? m[3] ?? '').replace(/["'<>]/g, '');
+      safeAttrs.push(`${m[1].toLowerCase()}="${val}"`);
+    }
+    return safeAttrs.length > 0 ? `<${tag} ${safeAttrs.join(' ')}>` : `<${tag}>`;
+  });
+  return cleaned;
+}
+
 export function stripHtml(html) {
   if (!html) return '';
   return String(html)

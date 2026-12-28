@@ -3,7 +3,8 @@
  * Compatible con la clave original `teonotas_app_data_v3` sin duplicar almacenamientos.
  */
 
-import { generateNoteId, getLocalDateInputValue, normalizeText, stripHtml } from './sanitize.js';
+import { parseSingleReference } from '../bible/reference-parser.js';
+import { generateNoteId, getLocalDateInputValue, normalizeText, sanitizeRichHtml, stripHtml } from './sanitize.js';
 import { getMeetingTypeMeta } from './meeting-types.js';
 
 export const NOTES_STORAGE_KEY = 'teonotas_app_data_v3';
@@ -25,12 +26,16 @@ CREATE TABLE IF NOT EXISTS notes (
   summary TEXT NOT NULL DEFAULT '',
   personal_application TEXT NOT NULL DEFAULT '',
   references_json TEXT NOT NULL DEFAULT '[]',
+  folder_id TEXT DEFAULT NULL,
+  category_ids_json TEXT NOT NULL DEFAULT '[]',
+  tags_json TEXT NOT NULL DEFAULT '[]',
   is_favorite INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notes_updated_at ON notes(updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_notes_favorite ON notes(is_favorite);
+CREATE INDEX IF NOT EXISTS idx_notes_folder_id ON notes(folder_id);
 `;
 
 export function noteToSQLiteRow(note) {
@@ -48,6 +53,9 @@ export function noteToSQLiteRow(note) {
     summary: n.summary,
     personal_application: n.personalApplication,
     references_json: JSON.stringify(n.references || []),
+    folder_id: n.folderId || null,
+    category_ids_json: JSON.stringify(n.categoryIds || []),
+    tags_json: JSON.stringify(n.tags || []),
     is_favorite: n.isFavorite ? 1 : 0,
     created_at: n.createdAt,
     updated_at: n.updatedAt
@@ -55,13 +63,14 @@ export function noteToSQLiteRow(note) {
 }
 
 export function sqliteRowToNote(row = {}) {
-  let refs = [];
-  try {
-    const parsed = JSON.parse(row.references_json || '[]');
-    if (Array.isArray(parsed)) refs = parsed;
-  } catch {
-    refs = [];
-  }
+  const parseJsonArray = (val) => {
+    try {
+      const parsed = JSON.parse(val || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
   return normalizeNoteRecord({
     id: row.id,
     title: row.title,
@@ -76,7 +85,10 @@ export function sqliteRowToNote(row = {}) {
     content: row.content,
     summary: row.summary,
     personalApplication: row.personal_application,
-    references: refs,
+    references: parseJsonArray(row.references_json),
+    folderId: row.folder_id || null,
+    categoryIds: parseJsonArray(row.category_ids_json),
+    tags: parseJsonArray(row.tags_json),
     isFavorite: Boolean(row.is_favorite),
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -127,12 +139,19 @@ export function normalizeNoteRecord(raw = {}) {
       ref: String(mainRef || '').trim(),
       text: String(mainText || '').trim()
     },
-    content: typeof raw.content === 'string' ? raw.content : '',
+    content: sanitizeRichHtml(typeof raw.content === 'string' ? raw.content : ''),
     summary: typeof raw.summary === 'string' ? raw.summary : '',
     personalApplication: typeof raw.personalApplication === 'string'
       ? raw.personalApplication
       : (typeof raw.application === 'string' ? raw.application : ''),
     references,
+    folderId: typeof raw.folderId === 'string' && raw.folderId.trim() ? raw.folderId.trim() : null,
+    categoryIds: Array.isArray(raw.categoryIds)
+      ? Array.from(new Set(raw.categoryIds.map((c) => String(c || '').trim()).filter(Boolean)))
+      : [],
+    tags: Array.isArray(raw.tags)
+      ? Array.from(new Set(raw.tags.map((t) => String(t || '').trim()).filter(Boolean)))
+      : [],
     isFavorite: Boolean(raw.isFavorite ?? raw.pinned ?? false),
     createdAt: raw.createdAt || nowIso,
     updatedAt: raw.updatedAt || raw.createdAt || nowIso
@@ -211,6 +230,60 @@ export class LocalStorageAdapter {
 }
 
 /**
+ * Adaptador relacional conectado a StorageEngine (IndexedDB en Web / SQLite en Capacitor Android).
+ */
+export class RelationalNotesAdapter {
+  constructor(storageEngine) {
+    this.engine = storageEngine;
+    this.lastAsyncPromise = Promise.resolve({ ok: true });
+  }
+
+  isAvailable() {
+    return Boolean(this.engine);
+  }
+
+  getEngineName() {
+    return this.engine?.getEngineLabel() || 'Almacenamiento local';
+  }
+
+  readAll() {
+    if (!this.engine) {
+      return { ok: false, data: [], error: 'Motor de base de datos no inicializado.' };
+    }
+    const rows = Array.isArray(this.engine.cachedSnapshot?.notes) ? this.engine.cachedSnapshot.notes : [];
+    return {
+      ok: !this.engine.lastWriteError,
+      data: rows.map(normalizeNoteRecord),
+      error: this.engine.lastWriteError || null
+    };
+  }
+
+  writeAll(notes) {
+    if (!this.engine) {
+      return { ok: false, error: 'Motor de base de datos no inicializado.' };
+    }
+    const normalized = Array.isArray(notes) ? notes.map(normalizeNoteRecord) : [];
+    // Actualiza caché inmediata y encola transacción ACID en IndexedDB/SQLite
+    this.lastAsyncPromise = this.engine.commitChanges({ notes: normalized });
+    return { ok: true, error: null, pendingPromise: this.lastAsyncPromise };
+  }
+
+  async flushWrites() {
+    await this.engine?.flushPendingWrites();
+    return this.lastAsyncPromise;
+  }
+
+  getEstimatedSizeBytes() {
+    const notes = this.engine?.cachedSnapshot?.notes || [];
+    try {
+      return JSON.stringify(notes).length * 2;
+    } catch {
+      return 0;
+    }
+  }
+}
+
+/**
  * Repositorio de notas desacoplado de la UI.
  */
 export class NotesRepository {
@@ -223,11 +296,22 @@ export class NotesRepository {
     const available = this.adapter.isAvailable();
     const bytes = this.adapter.getEstimatedSizeBytes();
     const kb = Math.round((bytes / 1024) * 10) / 10;
+    const engineName = typeof this.adapter.getEngineName === 'function'
+      ? this.adapter.getEngineName()
+      : 'LocalStorage';
     return {
       available,
       bytes,
-      label: available ? `Local activo · ${kb} KB` : 'Almacenamiento restringido'
+      engineName,
+      label: available ? `${engineName} · ${kb} KB` : 'Almacenamiento restringido'
     };
+  }
+
+  async flushPendingWrites() {
+    if (typeof this.adapter.flushWrites === 'function') {
+      return this.adapter.flushWrites();
+    }
+    return { ok: true };
   }
 
   listNotes() {
@@ -270,8 +354,24 @@ export class NotesRepository {
     }
 
     const notes = readRes.data;
+    const existingIdx = notes.findIndex((n) => n.id === noteInput?.id);
+    const existing = existingIdx >= 0 ? notes[existingIdx] : null;
+
+    // Protección ante sobrescrituras concurrentes: si el registro guardado se modificó por otro flujo
+    // (p. ej. favorito o clasificación en biblioteca) después de cargar el borrador, preservar esos campos.
+    const mergedInput = existing && noteInput?._loadedUpdatedAt && existing.updatedAt !== noteInput._loadedUpdatedAt
+      ? {
+          ...noteInput,
+          isFavorite: existing.isFavorite,
+          folderId: existing.folderId,
+          categoryIds: existing.categoryIds,
+          tags: existing.tags
+        }
+      : { ...noteInput };
+    delete mergedInput._loadedUpdatedAt;
+
     const normalized = normalizeNoteRecord({
-      ...noteInput,
+      ...mergedInput,
       updatedAt: new Date().toISOString()
     });
 
@@ -282,7 +382,6 @@ export class NotesRepository {
     }
     normalized.references = Array.from(refs);
 
-    const existingIdx = notes.findIndex((n) => n.id === normalized.id);
     if (existingIdx >= 0) {
       notes[existingIdx] = normalized;
     } else {
@@ -292,6 +391,14 @@ export class NotesRepository {
     const writeRes = this.adapter.writeAll(notes);
     if (!writeRes.ok) {
       return { ok: false, data: null, error: writeRes.error };
+    }
+
+    if (writeRes.pendingPromise) {
+      writeRes.pendingPromise.then((asyncRes) => {
+        if (asyncRes && !asyncRes.ok) {
+          this.eventBus?.emit('notes:save-error', { noteId: normalized.id, error: asyncRes.error });
+        }
+      });
     }
 
     this.eventBus?.emit('notes:changed', { action: 'save', note: normalized });
@@ -321,6 +428,130 @@ export class NotesRepository {
 
     this.eventBus?.emit('notes:changed', { action: 'favorite', note: notes[idx] });
     return { ok: true, data: notes[idx], error: null };
+  }
+
+  duplicateNote(id) {
+    const original = this.getById(id);
+    if (!original) {
+      return { ok: false, data: null, error: 'No se encontró la nota original para duplicar.' };
+    }
+
+    const baseTitle = original.title?.trim() || 'Nota sin título';
+    const copyTitle = baseTitle.endsWith('(Copia)') ? `${baseTitle} 2` : `${baseTitle} (Copia)`;
+    const nowIso = new Date().toISOString();
+
+    const copyNote = normalizeNoteRecord({
+      ...original,
+      id: generateNoteId(),
+      title: copyTitle,
+      mainBibleText: { ...(original.mainBibleText || { ref: '', text: '' }) },
+      references: [...(original.references || [])],
+      folderId: original.folderId || null,
+      categoryIds: [...(original.categoryIds || [])],
+      tags: [...(original.tags || [])],
+      isFavorite: false,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    });
+
+    const readRes = this.adapter.readAll();
+    if (!readRes.ok && !this.adapter.isAvailable()) {
+      return { ok: false, data: null, error: readRes.error };
+    }
+
+    const notes = readRes.data;
+    notes.unshift(copyNote);
+    const writeRes = this.adapter.writeAll(notes);
+    if (!writeRes.ok) {
+      return { ok: false, data: null, error: writeRes.error };
+    }
+
+    this.eventBus?.emit('notes:changed', { action: 'duplicate', note: copyNote });
+    return { ok: true, data: copyNote, error: null };
+  }
+
+  moveNoteToFolder(id, folderId = null) {
+    const readRes = this.adapter.readAll();
+    if (!readRes.ok) return { ok: false, data: null, error: readRes.error };
+
+    const notes = readRes.data;
+    const idx = notes.findIndex((n) => n.id === id);
+    if (idx < 0) return { ok: false, data: null, error: 'Nota no encontrada.' };
+
+    notes[idx] = {
+      ...notes[idx],
+      folderId: folderId || null,
+      updatedAt: new Date().toISOString()
+    };
+
+    const writeRes = this.adapter.writeAll(notes);
+    if (!writeRes.ok) return { ok: false, data: null, error: writeRes.error };
+
+    this.eventBus?.emit('notes:changed', { action: 'move-folder', note: notes[idx] });
+    return { ok: true, data: notes[idx], error: null };
+  }
+
+  updateNoteClassification(id, { folderId, categoryIds, tags } = {}) {
+    const readRes = this.adapter.readAll();
+    if (!readRes.ok) return { ok: false, data: null, error: readRes.error };
+
+    const notes = readRes.data;
+    const idx = notes.findIndex((n) => n.id === id);
+    if (idx < 0) return { ok: false, data: null, error: 'Nota no encontrada.' };
+
+    notes[idx] = normalizeNoteRecord({
+      ...notes[idx],
+      folderId: folderId !== undefined ? (folderId || null) : notes[idx].folderId,
+      categoryIds: Array.isArray(categoryIds) ? categoryIds : notes[idx].categoryIds,
+      tags: Array.isArray(tags) ? tags : notes[idx].tags,
+      updatedAt: new Date().toISOString()
+    });
+
+    const writeRes = this.adapter.writeAll(notes);
+    if (!writeRes.ok) return { ok: false, data: null, error: writeRes.error };
+
+    this.eventBus?.emit('notes:changed', { action: 'classify', note: notes[idx] });
+    return { ok: true, data: notes[idx], error: null };
+  }
+
+  unassignFolder(folderId) {
+    const readRes = this.adapter.readAll();
+    if (!readRes.ok) return 0;
+
+    let count = 0;
+    const updated = readRes.data.map((n) => {
+      if (n.folderId === folderId) {
+        count += 1;
+        return { ...n, folderId: null };
+      }
+      return n;
+    });
+
+    if (count > 0) {
+      this.adapter.writeAll(updated);
+      this.eventBus?.emit('notes:changed', { action: 'unassign-folder', folderId });
+    }
+    return count;
+  }
+
+  detachCategory(categoryId) {
+    const readRes = this.adapter.readAll();
+    if (!readRes.ok) return 0;
+
+    let count = 0;
+    const updated = readRes.data.map((n) => {
+      if ((n.categoryIds || []).includes(categoryId)) {
+        count += 1;
+        return { ...n, categoryIds: n.categoryIds.filter((c) => c !== categoryId) };
+      }
+      return n;
+    });
+
+    if (count > 0) {
+      this.adapter.writeAll(updated);
+      this.eventBus?.emit('notes:changed', { action: 'detach-category', categoryId });
+    }
+    return count;
   }
 
   deleteNote(id) {
@@ -360,12 +591,23 @@ export class NotesRepository {
   }
 
   /**
-   * Búsqueda local por título, contenido, tipo de reunión y referencias bíblicas.
+   * Búsqueda avanzada local por título, contenido, resumen, aplicación personal,
+   * predicador, texto bíblico principal, referencias, categorías y etiquetas.
    */
-  searchNotes(query, notesSource = null) {
+  searchNotes(query, notesSource = null, { collectionsRepo = null } = {}) {
     const notes = notesSource || this.listNotes().data;
     const clean = normalizeText(query);
     if (!clean) return notes;
+
+    const parsedRef = parseSingleReference(query);
+    const canonicalNeedle = parsedRef?.valid ? normalizeText(parsedRef.canonicalRef) : null;
+
+    const categoryMap = new Map();
+    if (collectionsRepo) {
+      collectionsRepo.listCategories().forEach((c) => {
+        categoryMap.set(c.id, normalizeText(c.name));
+      });
+    }
 
     return notes.filter((note) => {
       const typeMeta = getMeetingTypeMeta(note.meetingType);
@@ -375,19 +617,30 @@ export class NotesRepository {
       const summary = normalizeText(note.summary);
       const app = normalizeText(note.personalApplication);
       const mainRef = normalizeText(note.mainBibleText?.ref);
+      const mainText = normalizeText(note.mainBibleText?.text);
       const refsText = normalizeText((note.references || []).join(' '));
+      const tagsText = normalizeText((note.tags || []).join(' '));
+      const catsText = (note.categoryIds || []).map((id) => categoryMap.get(id) || '').join(' ');
       const typeLabels = normalizeText(`${note.meetingType} ${typeMeta.label} ${typeMeta.shortLabel}`);
 
-      return (
+      const directMatch =
         title.includes(clean) ||
         plainContent.includes(clean) ||
-        typeLabels.includes(clean) ||
-        mainRef.includes(clean) ||
-        refsText.includes(clean) ||
-        speaker.includes(clean) ||
         summary.includes(clean) ||
-        app.includes(clean)
-      );
+        app.includes(clean) ||
+        speaker.includes(clean) ||
+        mainRef.includes(clean) ||
+        mainText.includes(clean) ||
+        refsText.includes(clean) ||
+        tagsText.includes(clean) ||
+        catsText.includes(clean) ||
+        typeLabels.includes(clean);
+
+      if (directMatch) return true;
+      if (canonicalNeedle && (mainRef.includes(canonicalNeedle) || refsText.includes(canonicalNeedle))) {
+        return true;
+      }
+      return false;
     });
   }
 }

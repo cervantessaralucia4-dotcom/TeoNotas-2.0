@@ -55,7 +55,7 @@
         </button>
         <button type="button" class="nav-item" data-nav="notes">
           <span data-icon="notesList:18"></span>
-          <span>Mis notas</span>
+          <span>Mi biblioteca</span>
           <span class="nav-item-badge" id="sidebar-notes-count">0</span>
         </button>
         <button type="button" class="nav-item" data-nav="bible">
@@ -280,13 +280,13 @@
 
             <div class="editor-top-bar">
               <div class="editor-top-left">
-                <button type="button" class="btn btn-ghost btn-sm" data-nav="home">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-editor-back">
                   <span data-icon="arrowLeft:15"></span>
-                  <span>Inicio</span>
+                  <span>Volver</span>
                 </button>
                 <div class="save-indicator" id="editor-save-indicator" data-state="idle" role="status">
                   <span class="save-indicator-dot" aria-hidden="true"></span>
-                  <span id="editor-save-label">Borrador visual listo</span>
+                  <span id="editor-save-label">Listo</span>
                 </div>
               </div>
 
@@ -301,6 +301,10 @@
                 <div class="dropdown" id="editor-actions-dropdown">
                   <button type="button" class="btn-icon dropdown-trigger" aria-haspopup="true" aria-expanded="false" title="Acciones de la nota" aria-label="Acciones de la nota" data-icon="more:18"></button>
                   <div class="dropdown-menu" role="menu">
+                    <button type="button" class="dropdown-item" id="btn-editor-duplicate-action" role="menuitem">
+                      <span data-icon="copy:15"></span>
+                      <span>Duplicar nota</span>
+                    </button>
                     <button type="button" class="dropdown-item" id="btn-editor-focus-action" role="menuitem">
                       <span data-icon="focus:15"></span>
                       <span>Modo enfoque</span>
@@ -323,18 +327,18 @@
               </div>
             </div>
 
-            <!-- 1. Encabezado de la reunión -->
+            <!-- A. Encabezado de la nota -->
             <div class="editor-card">
               <div class="editor-card-header">
-                <span class="editor-step-kicker">Encabezado de la reunión</span>
+                <span class="editor-step-kicker">Encabezado de la nota</span>
                 <span class="badge badge-primary" id="editor-type-badge">Fin de Semana</span>
               </div>
 
-              <input type="text" class="editor-title-input" id="editor-title-input" placeholder="Título o tema del discurso..." autocomplete="off">
+              <input type="text" class="editor-title-input" id="editor-title-input" placeholder="Título o tema de la reunión o estudio..." autocomplete="off">
 
               <div class="editor-meta-grid">
                 <div class="field-group">
-                  <label class="field-label" for="editor-meeting-type">Tipo de reunión</label>
+                  <label class="field-label" for="editor-meeting-type">Tipo de reunión o estudio</label>
                   <select class="select-control" id="editor-meeting-type">
                     <option value="fin_semana">Fin de Semana: Discurso y La Atalaya</option>
                     <option value="entre_semana">Entre Semana: Vida y Ministerio</option>
@@ -347,46 +351,47 @@
                 </div>
 
                 <div class="field-group">
-                  <label class="field-label" for="editor-date-input">Fecha</label>
+                  <label class="field-label" for="editor-date-input">Fecha de la reunión</label>
                   <input type="date" class="input-control" id="editor-date-input">
                 </div>
 
                 <div class="field-group">
-                  <label class="field-label" for="editor-speaker-input">Discursante u orador</label>
-                  <input type="text" class="input-control" id="editor-speaker-input" placeholder="Nombre del discursante">
+                  <label class="field-label" for="editor-speaker-input">Predicador, expositor o responsable</label>
+                  <input type="text" class="input-control" id="editor-speaker-input" placeholder="Nombre del expositor o responsable">
                 </div>
 
                 <div class="field-group">
-                  <label class="field-label" for="editor-location-input">Lugar / Salón</label>
-                  <input type="text" class="input-control" id="editor-location-input" placeholder="Salón del Reino o de Asambleas">
+                  <label class="field-label" for="editor-location-input">Ubicación</label>
+                  <input type="text" class="input-control" id="editor-location-input" placeholder="Salón del Reino, asamblea o lugar">
                 </div>
               </div>
+
+              <div class="editor-header-scripture">
+                <div class="editor-card-header">
+                  <label class="field-label" for="editor-base-ref">Texto bíblico principal</label>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span class="badge" id="editor-base-ref-status">Texto base</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-editor-open-bible">
+                      <span data-icon="bookOpen:15"></span>
+                      <span>Consultar Biblia</span>
+                    </button>
+                  </div>
+                </div>
+                <input type="text" class="input-control" id="editor-base-ref" placeholder="Escribe libremente la referencia (ej. Mateo 5:3, Juan 3:16, Salmos 23)">
+                <div class="detected-refs-strip hidden" id="editor-base-ref-strip" aria-label="Cita principal reconocida"></div>
+                <textarea class="textarea-control text-reading" id="editor-base-text" rows="2" placeholder="Opcional: anota o pega aquí el contenido del texto bíblico principal..."></textarea>
+              </div>
             </div>
 
-            <!-- 2. Texto bíblico principal -->
-            <div class="editor-card editor-key-scripture">
-              <div class="editor-card-header">
-                <span class="editor-step-kicker">Texto bíblico principal</span>
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-editor-open-bible">
-                  <span data-icon="bookOpen:15"></span>
-                  <span>Ir a Consultar Biblia</span>
-                </button>
-              </div>
-
-              <div class="editor-scripture-row">
-                <input type="text" class="input-control" id="editor-base-ref" placeholder="Referencia principal (ej. Mateo 5:3, Juan 3:16)">
-                <span class="badge" title="El reconocimiento automático se integrará en la siguiente fase">Texto base</span>
-              </div>
-
-              <textarea class="textarea-control text-reading" id="editor-base-text" rows="2" placeholder="Anota aquí el texto bíblico clave del discurso..."></textarea>
-            </div>
-
-            <!-- 3. Desarrollo de notas -->
+            <!-- B. Desarrollo de la nota -->
             <div class="editor-card editor-paper-card">
-              <div class="editor-toolbar" role="toolbar" aria-label="Formato de texto">
-                <button type="button" class="toolbar-btn" data-editor-cmd="bold" title="Negrita"><strong>B</strong></button>
-                <button type="button" class="toolbar-btn" data-editor-cmd="italic" title="Cursiva"><em>I</em></button>
-                <button type="button" class="toolbar-btn" data-editor-cmd="underline" title="Subrayado"><u>U</u></button>
+              <div class="editor-toolbar" role="toolbar" aria-label="Herramientas de formato">
+                <button type="button" class="toolbar-btn" data-editor-cmd="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" data-icon="undo:15"></button>
+                <button type="button" class="toolbar-btn" data-editor-cmd="redo" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" data-icon="redo:15"></button>
+                <span class="toolbar-sep" aria-hidden="true"></span>
+                <button type="button" class="toolbar-btn" data-editor-cmd="bold" title="Negrita (Ctrl+B)" aria-label="Negrita"><strong>B</strong></button>
+                <button type="button" class="toolbar-btn" data-editor-cmd="italic" title="Cursiva (Ctrl+I)" aria-label="Cursiva"><em>I</em></button>
+                <button type="button" class="toolbar-btn" data-editor-cmd="underline" title="Subrayado (Ctrl+U)" aria-label="Subrayado"><u>U</u></button>
                 <span class="toolbar-sep" aria-hidden="true"></span>
                 <button type="button" class="toolbar-btn" data-editor-block="h2" title="Encabezado">H2</button>
                 <button type="button" class="toolbar-btn" data-editor-block="h3" title="Subtítulo">H3</button>
@@ -396,19 +401,23 @@
                 <button type="button" class="toolbar-btn" data-editor-cmd="insertOrderedList" title="Lista numerada">1. Lista</button>
               </div>
 
-              <div class="editor-writing-area" id="editor-writing-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Desarrollo de notas" data-placeholder="Comienza a escribir los puntos principales del discurso con claridad y calma..."></div>
+              <div class="editor-writing-area" id="editor-writing-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Desarrollo de la nota" data-placeholder="Comienza a escribir los puntos principales del discurso con claridad y calma..."></div>
             </div>
 
-            <!-- 4. Resumen y Aplicación personal -->
+            <!-- C. Resumen y D. Aplicación personal -->
             <div class="editor-closing-grid">
-              <div class="editor-card">
+              <div class="editor-card editor-summary-card">
                 <span class="editor-step-kicker">Resumen</span>
+                <p class="editor-section-hint">Ideas principales y conclusiones clave de la reunión o estudio.</p>
                 <textarea class="textarea-control" id="editor-summary-input" rows="4" placeholder="Sintetiza las 2 o 3 ideas principales del discurso..."></textarea>
+                <div class="detected-refs-strip hidden" id="editor-summary-refs-strip" aria-label="Referencias detectadas en resumen"></div>
               </div>
 
-              <div class="editor-card">
+              <div class="editor-card editor-application-card">
                 <span class="editor-step-kicker">Aplicación personal</span>
-                <textarea class="textarea-control" id="editor-application-input" rows="4" placeholder="¿Qué meta práctica pondrás en acción esta semana?"></textarea>
+                <p class="editor-section-hint">Enseñanzas aprendidas, reflexiones y compromisos prácticos.</p>
+                <textarea class="textarea-control" id="editor-application-input" rows="4" placeholder="¿Qué enseñanza aplicarás o qué compromiso práctico tomarás esta semana?"></textarea>
+                <div class="detected-refs-strip hidden" id="editor-application-refs-strip" aria-label="Referencias detectadas en aplicación personal"></div>
               </div>
             </div>
 
@@ -416,52 +425,122 @@
         </section>
 
         <!-- ==============================================================
-             C. MIS NOTAS (Biblioteca)
+             C. MI BIBLIOTECA (Organización y búsqueda avanzada)
              ============================================================== -->
         <section class="view-section" id="view-notes" aria-labelledby="notes-view-heading">
           <div class="page-header">
             <div>
-              <h2 class="page-title" id="notes-view-heading">Mis notas</h2>
-              <p class="page-subtitle">Explora, filtra y organiza todos tus apuntes guardados localmente.</p>
+              <h2 class="page-title" id="notes-view-heading">Mi biblioteca</h2>
+              <p class="page-subtitle">Organiza tus estudios, reuniones y apuntes por carpetas, categorías y etiquetas.</p>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-notes-new-note">
-              <span data-icon="plus:16"></span>
-              <span>Nueva nota</span>
-            </button>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary" id="btn-lib-focus-search">
+                <span data-icon="search:16"></span>
+                <span>Buscar</span>
+              </button>
+              <button type="button" class="btn btn-primary" id="btn-notes-new-note">
+                <span data-icon="plus:16"></span>
+                <span>Nueva nota</span>
+              </button>
+            </div>
           </div>
 
+          <div class="alert-banner hidden" id="lib-error-banner" role="alert"></div>
+
+          <!-- Resumen dinámico de biblioteca -->
+          <div class="lib-stats-grid" aria-label="Resumen de biblioteca">
+            <div class="stat-card">
+              <div class="stat-label">Total de notas</div>
+              <div class="stat-value" id="lib-stat-total">0</div>
+              <div class="stat-hint">Guardadas localmente</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Favoritas</div>
+              <div class="stat-value" id="lib-stat-favorites">0</div>
+              <div class="stat-hint">Notas destacadas</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Categorías</div>
+              <div class="stat-value" id="lib-stat-categories">0</div>
+              <div class="stat-hint">Clasificaciones activas</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Modificadas (7 días)</div>
+              <div class="stat-value" id="lib-stat-recent">0</div>
+              <div class="stat-hint">Actividad reciente</div>
+            </div>
+          </div>
+
+          <!-- Navegación interna de biblioteca -->
+          <div class="lib-tabs-row" role="tablist" aria-label="Vistas de biblioteca">
+            <button type="button" class="chip is-active" role="tab" aria-selected="true" data-lib-tab="all">Todas las notas</button>
+            <button type="button" class="chip" role="tab" aria-selected="false" data-lib-tab="recent">Recientes</button>
+            <button type="button" class="chip" role="tab" aria-selected="false" data-lib-tab="favorites">Favoritas</button>
+            <button type="button" class="chip" role="tab" aria-selected="false" data-lib-tab="folders">Carpetas</button>
+            <button type="button" class="chip" role="tab" aria-selected="false" data-lib-tab="categories">Categorías</button>
+          </div>
+
+          <!-- Barra de búsqueda avanzada y filtros combinables -->
           <div class="notes-toolbar-card">
-            <div class="notes-controls-row">
+            <div class="lib-search-top-row">
               <div class="search-field">
                 <span class="search-field-icon" data-icon="search:16"></span>
-                <input type="text" class="input-control" id="notes-search-input" placeholder="Buscar por título, tema o discursante..." autocomplete="off">
+                <input type="text" class="input-control" id="notes-search-input" placeholder="Buscar por título, contenido, predicador, cita bíblica, categoría o etiqueta..." autocomplete="off">
                 <button type="button" class="search-field-clear hidden" id="btn-notes-search-clear" aria-label="Limpiar búsqueda" data-icon="x:14"></button>
               </div>
+              <button type="button" class="btn btn-secondary btn-sm lib-filter-toggle-btn" id="btn-lib-toggle-filters" aria-expanded="false">
+                <span data-icon="filter:15"></span>
+                <span>Filtros</span>
+              </button>
+            </div>
 
-              <select class="select-control" id="notes-category-select" aria-label="Filtrar por categoría">
-                <option value="all">Todas las categorías</option>
-                <option value="fin_semana">Fin de Semana</option>
-                <option value="entre_semana">Vida y Ministerio</option>
-                <option value="asamblea_circuito">Asamblea de Circuito</option>
-                <option value="asamblea_regional">Asamblea Regional</option>
-                <option value="especial">Reunión Especial</option>
-                <option value="conmemoracion">Conmemoración</option>
-                <option value="estudio_personal">Estudio Personal</option>
-              </select>
+            <div class="lib-advanced-filters is-collapsed-mobile" id="lib-advanced-filters">
+              <div class="lib-filters-grid">
+                <select class="select-control" id="notes-category-select" aria-label="Filtrar por tipo de reunión">
+                  <option value="all">Todos los tipos</option>
+                  <option value="fin_semana">Fin de Semana</option>
+                  <option value="entre_semana">Vida y Ministerio</option>
+                  <option value="asamblea_circuito">Asamblea de Circuito</option>
+                  <option value="asamblea_regional">Asamblea Regional</option>
+                  <option value="especial">Reunión Especial</option>
+                  <option value="conmemoracion">Conmemoración</option>
+                  <option value="estudio_personal">Estudio Personal</option>
+                </select>
 
-              <select class="select-control" id="notes-date-select" aria-label="Filtrar por fecha">
-                <option value="all">Cualquier fecha</option>
-                <option value="today">Hoy</option>
-                <option value="week">Últimos 7 días</option>
-                <option value="month">Este mes</option>
-                <option value="year">Este año</option>
-              </select>
+                <select class="select-control" id="lib-filter-category" aria-label="Filtrar por categoría">
+                  <option value="all">Todas las categorías</option>
+                </select>
 
-              <select class="select-control" id="notes-sort-select" aria-label="Ordenar notas">
-                <option value="recent">Más recientes primero</option>
-                <option value="oldest">Más antiguas primero</option>
-                <option value="title">Por título (A–Z)</option>
-              </select>
+                <select class="select-control" id="lib-filter-folder" aria-label="Filtrar por carpeta">
+                  <option value="all">Todas las carpetas</option>
+                </select>
+
+                <select class="select-control" id="lib-filter-tag" aria-label="Filtrar por etiqueta">
+                  <option value="all">Todas las etiquetas</option>
+                </select>
+
+                <select class="select-control" id="lib-filter-speaker" aria-label="Filtrar por predicador">
+                  <option value="all">Todos los predicadores</option>
+                </select>
+
+                <select class="select-control" id="notes-date-select" aria-label="Filtrar por fecha">
+                  <option value="all">Cualquier fecha</option>
+                  <option value="today">Hoy</option>
+                  <option value="week">Últimos 7 días</option>
+                  <option value="month">Este mes</option>
+                  <option value="year">Este año</option>
+                </select>
+
+                <input type="text" class="input-control" id="lib-filter-reference" placeholder="Filtrar por cita (ej. Mateo 5:3)" aria-label="Filtrar por referencia bíblica" autocomplete="off">
+
+                <select class="select-control" id="notes-sort-select" aria-label="Ordenar notas">
+                  <option value="updated">Última modificación</option>
+                  <option value="recent">Más recientes primero</option>
+                  <option value="oldest">Más antiguas primero</option>
+                  <option value="title">Orden alfabético (A–Z)</option>
+                  <option value="favorites_first">Favoritos primero</option>
+                </select>
+              </div>
             </div>
 
             <div class="notes-chips-row">
@@ -482,45 +561,107 @@
                 <span>Limpiar filtros</span>
               </button>
             </div>
+
+            <div class="lib-active-filters-strip hidden" id="lib-active-filters-strip" aria-label="Filtros activos"></div>
           </div>
 
-          <div class="notes-results-meta">
-            <span id="notes-filter-summary">Mostrando 0 notas</span>
-            <span class="badge" id="notes-active-filters-badge">Sin filtros activos</span>
-          </div>
-
-          <div id="notes-library-container">
-            <div class="empty-state">
-              <div class="empty-state-icon" data-icon="notesList:24"></div>
-              <h3 class="empty-state-title" id="notes-empty-title">No hay notas guardadas todavía</h3>
-              <p class="empty-state-desc" id="notes-empty-desc">
-                La persistencia definitiva de notas se conectará en la siguiente fase. Mientras tanto puedes explorar la interfaz o abrir una nueva nota.
-              </p>
-              <button type="button" class="btn btn-primary" data-nav="editor">
-                <span data-icon="plus:16"></span>
-                <span>Ir a Nueva nota</span>
+          <!-- Gestor visual de categorías (visible al seleccionar pestaña Categorías) -->
+          <div class="lib-categories-manager card hidden" id="lib-categories-manager">
+            <div class="section-header">
+              <div>
+                <h3 class="section-title">Categorías y colecciones</h3>
+                <p class="section-desc" style="font-size:0.82rem;color:var(--text-secondary);">Edita, colorea o crea categorías personalizadas y filtra tocando cualquiera.</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-lib-new-category">
+                <span data-icon="plus:14"></span>
+                <span>Nueva categoría</span>
               </button>
+            </div>
+            <div class="lib-categories-grid" id="lib-categories-grid"></div>
+          </div>
+
+          <!-- Distribución de dos columnas en escritorio: Carpetas + Resultados -->
+          <div class="lib-workspace-grid">
+            <aside class="lib-folders-aside" id="lib-folders-aside" aria-label="Carpetas de notas">
+              <div class="lib-folders-card">
+                <div class="lib-folders-header">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span data-icon="folder:16"></span>
+                    <span class="field-label" style="margin:0;">Carpetas</span>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-lib-new-folder" title="Crear carpeta">
+                    <span data-icon="plus:14"></span>
+                    <span>Nueva</span>
+                  </button>
+                </div>
+                <div class="lib-folders-list" id="lib-folders-list"></div>
+              </div>
+            </aside>
+
+            <div class="lib-results-column">
+              <div class="notes-results-meta">
+                <span id="notes-filter-summary">Mostrando 0 de 0 nota(s)</span>
+                <span class="badge" id="notes-active-filters-badge">Sin filtros activos</span>
+              </div>
+
+              <div id="notes-library-container"></div>
             </div>
           </div>
         </section>
 
         <!-- ==============================================================
-             D. CONSULTAR BIBLIA
+             D. CONSULTAR BIBLIA (TNM - JW.ORG)
              ============================================================== -->
         <section class="view-section" id="view-bible" aria-labelledby="bible-view-heading">
           <div class="page-header">
             <div>
               <h2 class="page-title" id="bible-view-heading">Consultar Biblia</h2>
-              <p class="page-subtitle">Lectura y consulta independiente de libros y capítulos sin salir de la aplicación.</p>
+              <p class="page-subtitle" id="bible-active-edition-name">Traducción del Nuevo Mundo (rev. 2019)</p>
             </div>
-            <span class="badge badge-accent">Consulta independiente</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-bible-return-note">
+                <span data-icon="arrowLeft:15"></span>
+                <span>Volver a la nota</span>
+              </button>
+              <a href="https://www.jw.org/es/biblioteca/biblia/nwt/libros/" id="bible-official-index-link" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer">
+                <span>Índice oficial jw.org ↗</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="alert-banner hidden" id="bible-offline-banner" role="status">
+            Sin conexión a Internet. El reconocimiento de citas y la navegación por los 66 libros funcionan offline, pero abrir el texto oficial en jw.org requiere conexión.
+          </div>
+
+          <!-- Selector de edición y buscador de referencias -->
+          <div class="bible-top-card">
+            <div class="bible-edition-row">
+              <div>
+                <span class="field-label">Traducción oficial predeterminada</span>
+                <p class="editor-section-hint" id="bible-active-edition-desc" style="margin-top:2px;">Texto principal en español publicado oficialmente en jw.org.</p>
+              </div>
+              <div class="segmented-control" role="group" aria-label="Edición de la Traducción del Nuevo Mundo">
+                <button type="button" class="segmented-option is-active" data-bible-edition="nwt" aria-pressed="true">TNM (rev. 2019)</button>
+                <button type="button" class="segmented-option" data-bible-edition="nwtsty" aria-pressed="false">Edición de estudio</button>
+              </div>
+            </div>
+
+            <form class="bible-ref-search-form" id="form-bible-ref-search">
+              <div class="search-field" style="flex:1;">
+                <span class="search-field-icon" data-icon="search:16"></span>
+                <input type="text" class="input-control" id="bible-ref-search-input" placeholder="Ir a referencia (ej. Mateo 5:3, Juan 3:16, Salmos 23, 1 Corintios 13:4-7)..." autocomplete="off">
+                <button type="button" class="search-field-clear hidden" id="btn-bible-ref-clear" aria-label="Limpiar referencia" data-icon="x:14"></button>
+              </div>
+              <button type="submit" class="btn btn-primary">Consultar</button>
+            </form>
+            <div class="bible-search-feedback hidden" id="bible-ref-search-feedback" role="status"></div>
           </div>
 
           <div class="bible-layout">
             <aside class="bible-selector-panel" aria-label="Selector de libro y capítulo">
               <div class="search-field">
                 <span class="search-field-icon" data-icon="search:16"></span>
-                <input type="text" class="input-control" id="bible-book-search" placeholder="Buscar libro (ej. Salmos, Mateo)..." autocomplete="off">
+                <input type="text" class="input-control" id="bible-book-search" placeholder="Filtrar entre los 66 libros..." autocomplete="off">
                 <button type="button" class="search-field-clear hidden" id="btn-bible-search-clear" aria-label="Limpiar búsqueda" data-icon="x:14"></button>
               </div>
 
@@ -541,33 +682,107 @@
               </div>
             </aside>
 
-            <div class="bible-reader-panel">
-              <div class="bible-reader-header">
-                <div>
-                  <h3 class="bible-reader-heading" id="bible-reader-title">Génesis 1</h3>
-                  <span class="page-subtitle" id="bible-reader-subtitle">31 versículos en este capítulo</span>
+            <div class="bible-main-column">
+              <div class="bible-reader-panel">
+                <div class="bible-reader-header">
+                  <div>
+                    <h3 class="bible-reader-heading" id="bible-reader-title">Génesis 1</h3>
+                    <span class="page-subtitle" id="bible-reader-subtitle">31 versículos en Génesis 1 · Capítulo completo</span>
+                  </div>
+
+                  <div class="bible-chapter-nav">
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-bible-prev-book" title="Libro anterior">
+                      <span>‹ Libro</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-prev-chapter" title="Capítulo anterior">
+                      <span data-icon="arrowLeft:15"></span>
+                      <span>Cap. ant.</span>
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-next-chapter" title="Capítulo siguiente">
+                      <span>Cap. sig.</span>
+                      <span data-icon="arrowRight:15"></span>
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-bible-next-book" title="Libro siguiente">
+                      <span>Libro ›</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div class="bible-chapter-nav">
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-prev-chapter">
-                    <span data-icon="arrowLeft:15"></span>
-                    <span>Anterior</span>
-                  </button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-next-chapter">
-                    <span>Siguiente</span>
-                    <span data-icon="arrowRight:15"></span>
-                  </button>
+                <div class="bible-reader-body">
+                  <div class="bible-chapter-meta">
+                    <span class="badge badge-primary" id="bible-book-testament-badge">Escrituras Hebreas</span>
+                    <span class="badge" id="bible-book-abbrev-badge">Gé</span>
+                    <span class="badge badge-accent" id="bible-reader-edition-badge">TNM (rev. 2019)</span>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-bible-focus-search" style="margin-left:auto;">
+                      <span data-icon="search:14"></span>
+                      <span>Ir al buscador</span>
+                    </button>
+                  </div>
+
+                  <form class="bible-verse-filter-form" id="form-bible-verse-filter">
+                    <label class="field-label" for="bible-verse-range-input">Versículo o rango (opcional):</label>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <input type="text" class="input-control" id="bible-verse-range-input" placeholder="Ej. 3 o 4-7" style="max-width:160px;">
+                      <button type="submit" class="btn btn-secondary btn-sm">Aplicar</button>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btn-bible-verse-clear">Capítulo completo</button>
+                    </div>
+                  </form>
+
+                  <div class="bible-passage-card">
+                    <div class="bible-passage-info">
+                      <h4 class="bible-passage-ref" id="bible-reader-ref-preview">Génesis 1</h4>
+                      <p class="bible-passage-source" id="bible-reader-translation-preview">Traducción del Nuevo Mundo (rev. 2019)</p>
+                      <p class="bible-passage-note">
+                        Por respeto a los derechos de autor de Watch Tower Bible and Tract Society, el texto íntegro se consulta directamente en la plataforma oficial <strong>jw.org</strong> sin almacenamiento ni redistribución local no autorizada.
+                      </p>
+                    </div>
+                    <div class="bible-passage-actions">
+                      <button type="button" class="btn btn-primary" id="btn-bible-open-jw">
+                        <span data-icon="bookOpen:16"></span>
+                        <span>Abrir pasaje en jw.org</span>
+                      </button>
+                      <a href="https://www.jw.org/es/biblioteca/biblia/nwt/libros/" id="bible-jw-direct-link" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">
+                        <span>Enlace directo ↗</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <!-- Edición de estudio -->
+                  <div class="bible-study-card" id="bible-study-card">
+                    <div>
+                      <h4 class="bible-study-title">Edición de estudio (jw.org)</h4>
+                      <p class="bible-study-desc">
+                        Consulta notas de estudio, notas a pie de página, referencias marginales y material complementario del pasaje actual en la edición oficial de estudio.
+                      </p>
+                    </div>
+                    <div class="bible-study-actions">
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-bible-open-study">
+                        <span data-icon="book:15"></span>
+                        <span>Abrir en Edición de estudio</span>
+                      </button>
+                      <a href="https://www.jw.org/es/biblioteca/biblia/biblia-estudio/libros/" id="bible-study-direct-link" class="btn btn-ghost btn-sm" target="_blank" rel="noopener noreferrer">
+                        <span>Ver en jw.org ↗</span>
+                      </a>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div class="bible-reader-body">
-                <div class="bible-chapter-meta">
-                  <span class="badge badge-primary" id="bible-book-testament-badge">Escrituras Hebreas</span>
-                  <span class="badge" id="bible-book-abbrev-badge">Gé</span>
+              <!-- Referencias en notas e Historial local -->
+              <div class="bible-aux-grid">
+                <div class="card">
+                  <div class="section-header">
+                    <h3 class="section-title">Citas usadas en tus notas</h3>
+                  </div>
+                  <div class="detected-refs-strip" id="bible-note-refs-list"></div>
                 </div>
 
-                <div class="bible-placeholder-box" id="bible-reader-content">
-                  Vista de lectura preparada para <strong id="bible-reader-ref-preview">Génesis 1</strong>. En la siguiente fase se conectará el catálogo completo de textos bíblicos y el reconocimiento automático de citas desde el editor.
+                <div class="card">
+                  <div class="section-header">
+                    <h3 class="section-title">Historial de consultas</h3>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-bible-history-clear">Limpiar</button>
+                  </div>
+                  <div class="bible-history-list" id="bible-history-list"></div>
                 </div>
               </div>
             </div>
@@ -711,11 +926,11 @@
               <div class="app-info-grid">
                 <div class="app-info-item">
                   <div class="app-info-label">Versión</div>
-                  <div class="app-info-value">TeoNotas 2.0 (Fase 2 · UI/UX)</div>
+                  <div class="app-info-value">TeoNotas 2.0 (Offline · IndexedDB/SQLite)</div>
                 </div>
                 <div class="app-info-item">
-                  <div class="app-info-label">Funcionamiento</div>
-                  <div class="app-info-value">PWA Offline-First · Almacenamiento local</div>
+                  <div class="app-info-label">Motor de datos</div>
+                  <div class="app-info-value" id="settings-storage-engine-label">PWA Offline-First · Almacenamiento local</div>
                 </div>
                 <div class="app-info-item">
                   <div class="app-info-label">Tecnología</div>
@@ -748,7 +963,7 @@
     </button>
     <button type="button" class="bottom-nav-btn" data-nav="notes">
       <span class="bottom-nav-icon" data-icon="notesList:18"></span>
-      <span>Mis notas</span>
+      <span>Biblioteca</span>
     </button>
     <button type="button" class="bottom-nav-btn" data-nav="bible">
       <span class="bottom-nav-icon" data-icon="book:18"></span>
@@ -830,6 +1045,150 @@
         <button type="button" class="btn btn-secondary" id="btn-confirm-cancel" data-modal-close="modal-confirm">Cancelar</button>
         <button type="button" class="btn btn-danger" id="btn-confirm-accept">Confirmar</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       MODAL DE CONSULTA DE REFERENCIA BÍBLICA RECONOCIDA (FASE 6 · TNM JW.ORG)
+       ================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-bible-ref" role="dialog" aria-modal="true" aria-labelledby="modal-bible-ref-title">
+    <div class="modal-dialog" style="max-width:480px;">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-bible-ref-title">Referencia bíblica</h3>
+          <p class="modal-subtitle" id="bible-ref-edition-name">Traducción del Nuevo Mundo (rev. 2019)</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-bible-ref" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert-banner hidden" id="bible-ref-offline-warning" style="margin-bottom:0;" role="status">
+          Sin conexión a Internet. Para leer el pasaje oficial en jw.org necesitas conexión; tu nota sigue guardada localmente.
+        </div>
+        <div class="bible-ref-details-grid">
+          <div class="app-info-item">
+            <div class="app-info-label">Libro</div>
+            <div class="app-info-value" id="bible-ref-book-name">—</div>
+          </div>
+          <div class="app-info-item">
+            <div class="app-info-label">Capítulo</div>
+            <div class="app-info-value" id="bible-ref-chapter-num">—</div>
+          </div>
+          <div class="app-info-item" style="grid-column: 1 / -1;">
+            <div class="app-info-label">Versículos identificados</div>
+            <div class="app-info-value" id="bible-ref-verses-label">—</div>
+          </div>
+        </div>
+        <div class="card-subtle">
+          <p id="bible-ref-chapter-info" style="font-size:0.86rem;color:var(--text-secondary);line-height:1.5;"></p>
+        </div>
+      </div>
+      <div class="modal-footer" style="flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost" data-modal-close="modal-bible-ref">Cerrar</button>
+        <button type="button" class="btn btn-secondary" id="btn-bible-ref-open-reader">
+          <span>Ver en Consultar Biblia</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-bible-ref-open-jw">
+          <span data-icon="bookOpen:16"></span>
+          <span>Abrir en jw.org</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       MODALES DE BIBLIOTECA: CARPETA, CATEGORÍA Y CLASIFICACIÓN (FASE 7)
+       ================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-folder-form" role="dialog" aria-modal="true" aria-labelledby="modal-folder-title">
+    <div class="modal-dialog" style="max-width:420px;">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-folder-title">Nueva carpeta</h3>
+          <p class="modal-subtitle">Agrupa tus apuntes sin mezclar colecciones</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-folder-form" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <form id="form-folder-edit">
+        <div class="modal-body">
+          <div class="field-group">
+            <label class="field-label" for="input-folder-name">Nombre de la carpeta</label>
+            <input type="text" class="input-control" id="input-folder-name" placeholder="Ej. Discursos públicos, Estudio familiar..." maxlength="60" required>
+          </div>
+          <div class="field-group">
+            <span class="field-label">Color identificador</span>
+            <div class="color-palette-row" id="folder-color-palette"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-modal-close="modal-folder-form">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar carpeta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-category-form" role="dialog" aria-modal="true" aria-labelledby="modal-category-title">
+    <div class="modal-dialog" style="max-width:420px;">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-category-title">Nueva categoría</h3>
+          <p class="modal-subtitle">Personaliza tus etiquetas temáticas</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-category-form" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <form id="form-category-edit">
+        <div class="modal-body">
+          <div class="field-group">
+            <label class="field-label" for="input-category-name">Nombre de la categoría</label>
+            <input type="text" class="input-control" id="input-category-name" placeholder="Ej. Profecías, Servicio, Familia..." maxlength="50" required>
+          </div>
+          <div class="field-group">
+            <span class="field-label">Color identificador</span>
+            <div class="color-palette-row" id="category-color-palette"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-modal-close="modal-category-form">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar categoría</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-note-classify" role="dialog" aria-modal="true" aria-labelledby="modal-classify-title">
+    <div class="modal-dialog" style="max-width:480px;">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-classify-title">Editar clasificación</h3>
+          <p class="modal-subtitle" id="modal-classify-subtitle">Nota</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-note-classify" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <form id="form-note-classify">
+        <div class="modal-body">
+          <div class="field-group">
+            <label class="field-label" for="classify-folder-select">Carpeta</label>
+            <select class="select-control" id="classify-folder-select">
+              <option value="">Sin carpeta</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <span class="field-label">Categorías</span>
+            <div class="classify-categories-list" id="classify-categories-list"></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="classify-tags-input">Etiquetas (separadas por coma)</label>
+            <input type="text" class="input-control" id="classify-tags-input" placeholder="Ej. fe, oración, predicación, salmos">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-modal-close="modal-note-classify">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar organización</button>
+        </div>
+      </form>
     </div>
   </div>
 

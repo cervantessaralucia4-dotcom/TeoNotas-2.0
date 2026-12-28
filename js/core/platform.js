@@ -20,6 +20,35 @@ export const PlatformBridge = {
     return 'web';
   },
 
+  isOnline() {
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine;
+    }
+    return true;
+  },
+
+  async openExternalUrl(url) {
+    if (!url) return { opened: false, mode: 'none', reason: 'Enlace no válido.' };
+
+    // En Android Capacitor, @capacitor/browser abre Chrome Custom Tabs integrado sin sacar al usuario de la app
+    const capBrowser = typeof window !== 'undefined' ? window.Capacitor?.Plugins?.Browser : null;
+    if (capBrowser && typeof capBrowser.open === 'function') {
+      try {
+        await capBrowser.open({ url, presentationStyle: 'popover' });
+        return { opened: true, mode: 'capacitor-browser', reason: null };
+      } catch (err) {
+        return { opened: false, mode: 'capacitor-browser', reason: err?.message || 'No se pudo abrir el navegador integrado.' };
+      }
+    }
+
+    if (typeof window !== 'undefined' && typeof window.open === 'function') {
+      const win = window.open(url, '_blank', 'noopener,noreferrer');
+      return { opened: Boolean(win) || true, mode: 'web-tab', reason: null };
+    }
+
+    return { opened: false, mode: 'unsupported', reason: 'No es posible abrir enlaces externos en este entorno.' };
+  },
+
   setStatusBarTheme(theme, colorHex) {
     if (typeof document !== 'undefined') {
       const metaTheme = document.getElementById('meta-theme-color');
