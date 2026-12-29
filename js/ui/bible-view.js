@@ -45,7 +45,15 @@ export class BibleViewController {
     this.bindHistoryAndNotesRefs();
     this.bindConnectivityStatus();
 
-    this.eventBus?.on('notes:changed', () => this.renderNoteReferences());
+    this.refsDirty = false;
+    this.eventBus?.on('notes:changed', () => {
+      const viewEl = typeof document !== 'undefined' ? document.getElementById('view-bible') : null;
+      if (viewEl && !viewEl.classList.contains('is-active')) {
+        this.refsDirty = true;
+        return;
+      }
+      this.renderNoteReferences();
+    });
     this.eventBus?.on('bible:history-changed', () => this.renderHistory());
 
     this.syncEditionUI();
@@ -55,6 +63,13 @@ export class BibleViewController {
     this.renderNoteReferences();
     this.renderHistory();
     this.updateConnectivityBanner();
+  }
+
+  flushPendingRender() {
+    if (this.refsDirty) {
+      this.refsDirty = false;
+      this.renderNoteReferences();
+    }
   }
 
   bindReferenceSearch() {

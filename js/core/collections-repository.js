@@ -44,6 +44,11 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 `;
 
+export function sanitizeCollectionColor(color, fallback = COLLECTION_COLORS[0]) {
+  const raw = String(color || '').trim();
+  return /^#[0-9a-f]{3,8}$/i.test(raw) ? raw : fallback;
+}
+
 function generateCollectionId(prefix) {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID()}`;
@@ -174,7 +179,7 @@ export class CollectionsRepository {
     const folder = {
       id: generateCollectionId('folder'),
       name: cleanName,
-      color: color || COLLECTION_COLORS[0],
+      color: sanitizeCollectionColor(color, COLLECTION_COLORS[0]),
       createdAt: nowIso,
       updatedAt: nowIso
     };
@@ -208,7 +213,7 @@ export class CollectionsRepository {
     state.folders[idx] = {
       ...state.folders[idx],
       name: cleanName,
-      color: color || state.folders[idx].color,
+      color: color ? sanitizeCollectionColor(color, state.folders[idx].color) : state.folders[idx].color,
       updatedAt: new Date().toISOString()
     };
 
@@ -272,7 +277,7 @@ export class CollectionsRepository {
     const category = {
       id: generateCollectionId('cat'),
       name: cleanName,
-      color: color || COLLECTION_COLORS[0],
+      color: sanitizeCollectionColor(color, COLLECTION_COLORS[0]),
       createdAt: nowIso,
       updatedAt: nowIso
     };
@@ -306,7 +311,7 @@ export class CollectionsRepository {
     state.categories[idx] = {
       ...state.categories[idx],
       name: cleanName,
-      color: color || state.categories[idx].color,
+      color: color ? sanitizeCollectionColor(color, state.categories[idx].color) : state.categories[idx].color,
       updatedAt: new Date().toISOString()
     };
 

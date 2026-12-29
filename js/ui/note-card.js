@@ -7,6 +7,11 @@ import { escapeHtml, formatRelativeDateTime, formatShortDate, stripHtml } from '
 import { getMeetingTypeMeta } from '../core/meeting-types.js';
 import { ICONS } from './icons.js';
 
+function safeHexColor(color, fallback = '#263B57') {
+  const raw = String(color || '').trim();
+  return /^#[0-9a-f]{3,8}$/i.test(raw) ? raw : fallback;
+}
+
 export function buildNoteExcerpt(note, maxLen = 130) {
   const plainContent = stripHtml(note.content);
   const baseText = plainContent || note.summary || note.mainBibleText?.text || note.personalApplication || '';
@@ -46,7 +51,7 @@ export function createNoteCardElement(
   const folderObj = foldersMap && note.folderId ? foldersMap.get(note.folderId) : null;
   const folderName = folderObj ? folderObj.name : 'Sin carpeta';
   const folderDot = folderObj
-    ? `<span class="color-dot" style="background:${escapeHtml(folderObj.color)};"></span>`
+    ? `<span class="color-dot" style="background:${safeHexColor(folderObj.color)};"></span>`
     : '';
 
   const cats = (note.categoryIds || [])
@@ -108,7 +113,7 @@ export function createNoteCardElement(
     ${showClassification ? `
       <div class="note-card-taxonomy">
         <span class="note-folder-pill">${folderDot}${ICONS.folder(12)} <span>${escapeHtml(folderName)}</span></span>
-        ${visibleCats.map((c) => `<span class="badge" style="border-left:3px solid ${escapeHtml(c.color)};">${escapeHtml(c.name)}</span>`).join('')}
+        ${visibleCats.map((c) => `<span class="badge" style="border-left:3px solid ${safeHexColor(c.color)};">${escapeHtml(c.name)}</span>`).join('')}
         ${extraCats}
         ${tagsHtml}
       </div>

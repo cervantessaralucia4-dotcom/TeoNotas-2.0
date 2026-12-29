@@ -55,6 +55,7 @@ export class LibraryViewController {
     this.selectionMode = false;
     this.selectedNoteIds = new Set();
     this.lastFilteredNotes = [];
+    this.isDirty = false;
 
     this.searchTimer = null;
     this.editingFolderId = null;
@@ -74,9 +75,18 @@ export class LibraryViewController {
     this.bindCollectionForms();
     this.bindClassifyModal();
 
-    this.eventBus?.on('notes:changed', () => this.render());
-    this.eventBus?.on('collections:changed', () => this.render());
+    this.eventBus?.on('notes:changed', () => this.renderIfVisible());
+    this.eventBus?.on('collections:changed', () => this.renderIfVisible());
 
+    this.render();
+  }
+
+  renderIfVisible() {
+    const viewEl = typeof document !== 'undefined' ? document.getElementById('view-notes') : null;
+    if (viewEl && !viewEl.classList.contains('is-active')) {
+      this.isDirty = true;
+      return;
+    }
     this.render();
   }
 
@@ -575,6 +585,7 @@ export class LibraryViewController {
   }
 
   render() {
+    this.isDirty = false;
     const listRes = this.notesRepo.listNotes();
     const errorBanner = document.getElementById('lib-error-banner');
     if (errorBanner) {

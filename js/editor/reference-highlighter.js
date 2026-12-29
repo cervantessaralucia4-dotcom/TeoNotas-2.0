@@ -227,8 +227,16 @@ export class BibleReferenceHighlighter {
   getProcessableBlocks() {
     if (!this.writingArea) return [];
     const blockSelector = 'p, div, li, h2, h3, blockquote';
-    const directBlocks = Array.from(this.writingArea.children).filter((el) => el.matches?.(blockSelector));
-    if (directBlocks.length > 0) return directBlocks;
+    const collected = [];
+    Array.from(this.writingArea.children).forEach((el) => {
+      const tag = el.tagName?.toLowerCase();
+      if (tag === 'ul' || tag === 'ol') {
+        collected.push(...Array.from(el.querySelectorAll('li')));
+      } else if (el.matches?.(blockSelector)) {
+        collected.push(el);
+      }
+    });
+    if (collected.length > 0) return collected;
     return [this.writingArea];
   }
 
@@ -239,6 +247,10 @@ export class BibleReferenceHighlighter {
       (t) => t.textContent !== t.getAttribute('data-raw-ref')
     );
     const plainText = block.textContent || '';
+    if (!hasDirtyToken && block._lastHighlightText === plainText) {
+      return;
+    }
+
     const matches = findBibleReferences(plainText);
 
     // Si ya coincide exactamente con los tokens actuales y no hay tokens sucios, no tocar el DOM
@@ -246,7 +258,10 @@ export class BibleReferenceHighlighter {
       const sameTokens = existingTokens.every(
         (t, idx) => t.textContent === matches[idx].rawText && t.getAttribute('data-ref') === matches[idx].canonicalRef
       );
-      if (sameTokens) return;
+      if (sameTokens) {
+        block._lastHighlightText = plainText;
+        return;
+      }
     }
 
     const hasCaret = Boolean(
@@ -300,6 +315,7 @@ export class BibleReferenceHighlighter {
     if (hasCaret && caretOffset !== null) {
       setCaretTextOffsetInBlock(block, caretOffset);
     }
+    block._lastHighlightText = block.textContent || '';
   }
 
   refreshAuxiliaryFields() {

@@ -251,9 +251,16 @@ export class RelationalNotesAdapter {
       return { ok: false, data: [], error: 'Motor de base de datos no inicializado.' };
     }
     const rows = Array.isArray(this.engine.cachedSnapshot?.notes) ? this.engine.cachedSnapshot.notes : [];
+    // Evita re-ejecutar normalizeNoteRecord / sanitizeRichHtml en lecturas repetidas;
+    // la normalización garantizada ocurre en writeAll() y al cargar desde el driver.
+    const prepared = rows.map((row) => (
+      row && typeof row.mainBibleText === 'object' && Array.isArray(row.references)
+        ? row
+        : normalizeNoteRecord(row)
+    ));
     return {
       ok: !this.engine.lastWriteError,
-      data: rows.map(normalizeNoteRecord),
+      data: prepared,
       error: this.engine.lastWriteError || null
     };
   }
@@ -290,6 +297,7 @@ export class NotesRepository {
   constructor(adapter = new LocalStorageAdapter(), eventBus = null) {
     this.adapter = adapter;
     this.eventBus = eventBus;
+    this.searchIndexCache = new Map();
   }
 
   getStorageStatus() {
@@ -401,6 +409,7 @@ export class NotesRepository {
       });
     }
 
+    this.searchIndexCache.delete(normalized.id);
     this.eventBus?.emit('notes:changed', { action: 'save', note: normalized });
     return { ok: true, data: normalized, error: null };
   }
@@ -562,12 +571,13 @@ export class NotesRepository {
     const writeRes = this.adapter.writeAll(filtered);
     if (!writeRes.ok) return { ok: false, error: writeRes.error };
 
+    this.searchIndexCache.delete(id);
     this.eventBus?.emit('notes:changed', { action: 'delete', id });
     return { ok: true, error: null };
   }
 
-  getStats() {
-    const { data: notes } = this.listNotes();
+  getStats(preloadedNotes = null) {
+    const notes = Array.isArray(preloadedNotes) ? preloadedNotes : this.listNotes().data;
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth();
@@ -590,6 +600,35 @@ export class NotesRepository {
     };
   }
 
+  getSearchableBlob(note) {
+    const cached = this.searchIndexCache.get(note.id);
+    if (cached && cached.updatedAt === note.updatedAt) {
+      return cached;
+    }
+
+    const typeMeta = getMeetingTypeMeta(note.meetingType);
+    const plainContent = normalizeText(stripHtml(note.content));
+    const entry = {
+      updatedAt: note.updatedAt,
+      title: normalizeText(note.title),
+      plainContent,
+      summary: normalizeText(note.summary),
+      app: normalizeText(note.personalApplication),
+      speaker: normalizeText(note.speaker),
+      mainRef: normalizeText(note.mainBibleText?.ref),
+      mainText: normalizeText(note.mainBibleText?.text),
+      refsText: normalizeText((note.references || []).join(' ')),
+      tagsText: normalizeText((note.tags || []).join(' ')),
+      typeLabels: normalizeText(`${note.meetingType} ${typeMeta.label} ${typeMeta.shortLabel}`)
+    };
+
+    if (this.searchIndexCache.size > 600) {
+      this.searchIndexCache.clear();
+    }
+    this.searchIndexCache.set(note.id, entry);
+    return entry;
+  }
+
   /**
    * Búsqueda avanzada local por título, contenido, resumen, aplicación personal,
    * predicador, texto bíblico principal, referencias, categorías y etiquetas.
@@ -610,34 +649,24 @@ export class NotesRepository {
     }
 
     return notes.filter((note) => {
-      const typeMeta = getMeetingTypeMeta(note.meetingType);
-      const plainContent = normalizeText(stripHtml(note.content));
-      const title = normalizeText(note.title);
-      const speaker = normalizeText(note.speaker);
-      const summary = normalizeText(note.summary);
-      const app = normalizeText(note.personalApplication);
-      const mainRef = normalizeText(note.mainBibleText?.ref);
-      const mainText = normalizeText(note.mainBibleText?.text);
-      const refsText = normalizeText((note.references || []).join(' '));
-      const tagsText = normalizeText((note.tags || []).join(' '));
+      const idx = this.getSearchableBlob(note);
       const catsText = (note.categoryIds || []).map((id) => categoryMap.get(id) || '').join(' ');
-      const typeLabels = normalizeText(`${note.meetingType} ${typeMeta.label} ${typeMeta.shortLabel}`);
 
       const directMatch =
-        title.includes(clean) ||
-        plainContent.includes(clean) ||
-        summary.includes(clean) ||
-        app.includes(clean) ||
-        speaker.includes(clean) ||
-        mainRef.includes(clean) ||
-        mainText.includes(clean) ||
-        refsText.includes(clean) ||
-        tagsText.includes(clean) ||
+        idx.title.includes(clean) ||
+        idx.plainContent.includes(clean) ||
+        idx.summary.includes(clean) ||
+        idx.app.includes(clean) ||
+        idx.speaker.includes(clean) ||
+        idx.mainRef.includes(clean) ||
+        idx.mainText.includes(clean) ||
+        idx.refsText.includes(clean) ||
+        idx.tagsText.includes(clean) ||
         catsText.includes(clean) ||
-        typeLabels.includes(clean);
+        idx.typeLabels.includes(clean);
 
       if (directMatch) return true;
-      if (canonicalNeedle && (mainRef.includes(canonicalNeedle) || refsText.includes(canonicalNeedle))) {
+      if (canonicalNeedle && (idx.mainRef.includes(canonicalNeedle) || idx.refsText.includes(canonicalNeedle))) {
         return true;
       }
       return false;

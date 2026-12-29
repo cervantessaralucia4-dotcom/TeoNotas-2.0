@@ -38,6 +38,8 @@ export class ViewsController {
     this.currentView = 'home';
     this.previousView = 'home';
     this.homeSearchQuery = '';
+    this.homeSearchTimer = null;
+    this.homeDirty = false;
 
     this.exportService = new ExportService({
       notesRepo: this.notesRepo,
@@ -176,7 +178,16 @@ export class ViewsController {
 
   bindRepoEvents() {
     this.eventBus?.on('notes:changed', () => {
-      this.refreshDashboardData();
+      // Actualizar contador lateral de forma ligera y diferir render completo de Home si estamos editando
+      if (this.currentView === 'home') {
+        this.refreshDashboardData();
+      } else {
+        this.homeDirty = true;
+        const sidebarCount = document.getElementById('sidebar-notes-count');
+        if (sidebarCount) {
+          sidebarCount.textContent = String(this.notesRepo.listNotes().data.length);
+        }
+      }
     });
     this.eventBus?.on('storage:migration', ({ state, message }) => {
       const statusText = document.getElementById('home-storage-status-text');
@@ -266,6 +277,8 @@ export class ViewsController {
       this.refreshDashboardData();
     } else if (viewName === 'notes') {
       this.libraryView.render();
+    } else if (viewName === 'bible') {
+      this.bibleView.flushPendingRender?.();
     }
 
     if (viewName === 'editor' && this.themeController.prefs.autoFocus) {
@@ -329,10 +342,14 @@ export class ViewsController {
     homeSearchInput?.addEventListener('input', (e) => {
       this.homeSearchQuery = e.target.value;
       homeSearchClear?.classList.toggle('hidden', !this.homeSearchQuery.trim());
-      this.renderHomeSearchResults();
+      clearTimeout(this.homeSearchTimer);
+      this.homeSearchTimer = setTimeout(() => {
+        this.renderHomeSearchResults();
+      }, 140);
     });
 
     homeSearchClear?.addEventListener('click', () => {
+      clearTimeout(this.homeSearchTimer);
       if (homeSearchInput) homeSearchInput.value = '';
       this.homeSearchQuery = '';
       homeSearchClear.classList.add('hidden');
@@ -398,7 +415,8 @@ export class ViewsController {
     }
 
     const notes = listRes.data;
-    const stats = this.notesRepo.getStats();
+    const stats = this.notesRepo.getStats(notes);
+    this.homeDirty = false;
 
     const sidebarCount = document.getElementById('sidebar-notes-count');
     if (sidebarCount) sidebarCount.textContent = String(stats.totalNotes);
