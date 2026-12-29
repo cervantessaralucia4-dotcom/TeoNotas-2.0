@@ -313,6 +313,10 @@
                       <span data-icon="printer:15"></span>
                       <span>Vista de impresión</span>
                     </button>
+                    <button type="button" class="dropdown-item" id="btn-editor-export-action" role="menuitem">
+                      <span data-icon="download:15"></span>
+                      <span>Exportar</span>
+                    </button>
                     <div class="dropdown-divider"></div>
                     <button type="button" class="dropdown-item" id="btn-editor-clear-action" role="menuitem">
                       <span data-icon="edit:15"></span>
@@ -437,6 +441,14 @@
               <button type="button" class="btn btn-secondary" id="btn-lib-focus-search">
                 <span data-icon="search:16"></span>
                 <span>Buscar</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-lib-toggle-select" aria-pressed="false">
+                <span data-icon="check:16"></span>
+                <span>Seleccionar</span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-lib-export">
+                <span data-icon="download:16"></span>
+                <span>Exportar</span>
               </button>
               <button type="button" class="btn btn-primary" id="btn-notes-new-note">
                 <span data-icon="plus:16"></span>
@@ -602,6 +614,18 @@
               <div class="notes-results-meta">
                 <span id="notes-filter-summary">Mostrando 0 de 0 nota(s)</span>
                 <span class="badge" id="notes-active-filters-badge">Sin filtros activos</span>
+              </div>
+
+              <div class="lib-selection-bar hidden" id="lib-selection-bar">
+                <span class="field-label" id="lib-selection-count" style="margin:0;">0 nota(s) seleccionada(s)</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-lib-select-all-visible">Seleccionar visibles</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-lib-clear-selection">Limpiar</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-lib-export-selected" disabled>
+                    <span data-icon="download:14"></span>
+                    <span>Exportar seleccionadas</span>
+                  </button>
+                </div>
               </div>
 
               <div id="notes-library-container"></div>
@@ -1187,6 +1211,113 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-modal-close="modal-note-classify">Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar organización</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       MODAL UNIFICADO DE EXPORTACIÓN PDF Y EXCEL (FASE 9)
+       ================================================================== -->
+  <div class="modal-backdrop hidden" id="modal-export" role="dialog" aria-modal="true" aria-labelledby="modal-export-title">
+    <div class="modal-dialog" style="max-width:520px;">
+      <div class="mobile-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modal-export-title">Exportar notas</h3>
+          <p class="modal-subtitle">Genera PDF o Excel (.xlsx) 100% local y sin conexión</p>
+        </div>
+        <button type="button" class="btn-icon" data-modal-close="modal-export" aria-label="Cerrar" data-icon="x:18"></button>
+      </div>
+      <form id="form-export-notes">
+        <div class="modal-body">
+          <div class="export-count-box" id="export-count-summary">Se exportarán 0 nota(s)</div>
+          <div class="alert-banner hidden" id="export-error-banner" role="alert"></div>
+
+          <div class="field-group">
+            <label class="field-label" for="export-scope-select">Qué notas exportar</label>
+            <select class="select-control" id="export-scope-select">
+              <option value="single">Nota actual</option>
+              <option value="selected">Notas seleccionadas</option>
+              <option value="visible">Notas visibles actuales</option>
+              <option value="all">Todas las notas</option>
+              <option value="favorites">Solo favoritas</option>
+              <option value="folder">Una carpeta</option>
+              <option value="category">Una categoría</option>
+            </select>
+          </div>
+
+          <div class="field-group hidden" id="export-folder-picker-group">
+            <label class="field-label" for="export-folder-select">Carpeta</label>
+            <select class="select-control" id="export-folder-select"></select>
+          </div>
+
+          <div class="field-group hidden" id="export-category-picker-group">
+            <label class="field-label" for="export-category-select">Categoría</label>
+            <select class="select-control" id="export-category-select"></select>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">Formato del documento</span>
+            <div class="export-format-grid">
+              <label class="export-format-option">
+                <input type="radio" name="export-format" value="pdf" checked>
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;">Documento PDF (.pdf)</div>
+                  <div style="font-size:0.76rem;color:var(--text-secondary);">Diseño editorial listo para imprimir y enlaces a jw.org</div>
+                </div>
+              </label>
+              <label class="export-format-option">
+                <input type="radio" name="export-format" value="xlsx">
+                <div>
+                  <div style="font-weight:600;font-size:0.9rem;">Libro Excel (.xlsx)</div>
+                  <div style="font-size:0.76rem;color:var(--text-secondary);">Hoja «Notas» con columnas, filtros y fechas</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="export-opt-detail">Nivel de detalle</label>
+            <select class="select-control" id="export-opt-detail">
+              <option value="full">Notas completas (desarrollo, resumen y aplicación)</option>
+              <option value="summary">Únicamente datos principales y resumen</option>
+            </select>
+          </div>
+
+          <div class="toggle-row" id="export-pdf-cover-row">
+            <div>
+              <div style="font-size:0.88rem;font-weight:600;">Incluir portada en PDF</div>
+              <div class="settings-card-desc">Añade página inicial con título, fecha y traducción TNM.</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="export-opt-cover" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row" style="border-top:1px solid var(--border-color);">
+            <div>
+              <div style="font-size:0.88rem;font-weight:600;">Incluir categorías y etiquetas</div>
+              <div class="settings-card-desc">Agrega carpeta, categorías y etiquetas en el documento.</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="export-opt-taxonomy" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="export-filename-input">Nombre del archivo</label>
+            <input type="text" class="input-control" id="export-filename-input" maxlength="90" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-modal-close="modal-export">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-export-submit">
+            <span data-icon="download:16"></span>
+            <span>Exportar archivo</span>
+          </button>
         </div>
       </form>
     </div>

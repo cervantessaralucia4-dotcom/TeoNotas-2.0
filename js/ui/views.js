@@ -6,7 +6,9 @@ import { getMeetingTypeMeta } from '../core/meeting-types.js';
 import { PlatformBridge } from '../core/platform.js';
 import { escapeHtml, formatRelativeDateTime } from '../core/sanitize.js';
 import { NoteEditorController } from '../editor/note-editor.js';
+import { ExportService } from '../export/export-service.js';
 import { BibleViewController } from './bible-view.js';
+import { ExportModalController } from './export-modal.js';
 import { ICONS } from './icons.js';
 import { LibraryViewController } from './library-view.js';
 import { createNoteCardElement } from './note-card.js';
@@ -36,6 +38,19 @@ export class ViewsController {
     this.currentView = 'home';
     this.previousView = 'home';
     this.homeSearchQuery = '';
+
+    this.exportService = new ExportService({
+      notesRepo: this.notesRepo,
+      collectionsRepo: this.collectionsRepo
+    });
+
+    this.exportModal = new ExportModalController({
+      exportService: this.exportService,
+      notesRepo: this.notesRepo,
+      collectionsRepo: this.collectionsRepo,
+      modals: this.modals,
+      toast: this.toast
+    });
 
     this.referenceModal = new BibleReferenceModal({
       modals: this.modals,
@@ -68,7 +83,8 @@ export class ViewsController {
         });
         this.navigateTo('bible');
       },
-      onSelectReference: (refData) => this.referenceModal.open(refData)
+      onSelectReference: (refData) => this.referenceModal.open(refData),
+      onExportNote: (noteId) => this.exportModal.open({ scope: 'single', noteId })
     });
 
     this.bibleView = new BibleViewController({
@@ -97,6 +113,7 @@ export class ViewsController {
       onCreateNote: (meetingType) => this.createNewNote(meetingType),
       onOpenNote: (id) => this.openNoteInEditor(id),
       onToggleFavorite: (id) => this.handleToggleFavorite(id),
+      onExport: (opts) => this.exportModal.open(opts),
       onAfterDeleteNote: (deletedId) => {
         if (this.editor.activeNoteId === deletedId) {
           this.editor.activeNoteId = null;
@@ -137,6 +154,12 @@ export class ViewsController {
         openModal.classList.add('hidden');
         return;
       }
+      const openDropdown = document.querySelector('.dropdown.is-open');
+      if (openDropdown) {
+        openDropdown.classList.remove('is-open');
+        openDropdown.querySelector('.dropdown-trigger')?.setAttribute('aria-expanded', 'false');
+        return;
+      }
       if (this.currentView === 'editor') {
         this.editor.flush();
         const backTarget = this.previousView && this.previousView !== 'editor' ? this.previousView : 'home';
@@ -145,7 +168,9 @@ export class ViewsController {
       }
       if (this.currentView !== 'home') {
         this.navigateTo('home');
+        return;
       }
+      PlatformBridge.minimizeApp();
     });
   }
 
@@ -439,7 +464,8 @@ export class ViewsController {
       listWrap.appendChild(
         createNoteCardElement(note, {
           onOpen: (id) => this.openNoteInEditor(id),
-          onToggleFavorite: (id) => this.handleToggleFavorite(id)
+          onToggleFavorite: (id) => this.handleToggleFavorite(id),
+          onExport: (targetNote) => this.exportModal.open({ scope: 'single', noteId: targetNote.id })
         })
       );
     });

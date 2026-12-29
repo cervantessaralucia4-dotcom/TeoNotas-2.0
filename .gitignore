@@ -1,9 +1,19 @@
-# Dependencias y logs
+# Dependencias, compilación web/Android y logs
 node_modules/
+www/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 *.log
+
+# Firma Android / secretos locales (NUNCA subir al repositorio)
+*.keystore
+*.jks
+keystore.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
 
 # Archivos del sistema
 .DS_Store

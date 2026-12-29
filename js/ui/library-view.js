@@ -22,6 +22,7 @@ export class LibraryViewController {
     onCreateNote,
     onOpenNote,
     onToggleFavorite,
+    onExport,
     onAfterDeleteNote
   }) {
     this.notesRepo = notesRepo;
@@ -32,6 +33,7 @@ export class LibraryViewController {
     this.onCreateNote = onCreateNote || (() => {});
     this.onOpenNote = onOpenNote || (() => {});
     this.onToggleFavorite = onToggleFavorite || (() => {});
+    this.onExport = onExport || (() => {});
     this.onAfterDeleteNote = onAfterDeleteNote || (() => {});
 
     this.state = {
@@ -49,6 +51,10 @@ export class LibraryViewController {
       layout: 'grid',
       visibleLimit: PAGE_SIZE
     };
+
+    this.selectionMode = false;
+    this.selectedNoteIds = new Set();
+    this.lastFilteredNotes = [];
 
     this.searchTimer = null;
     this.editingFolderId = null;
@@ -83,6 +89,39 @@ export class LibraryViewController {
       const input = document.getElementById('notes-search-input');
       input?.focus();
       input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    document.getElementById('btn-lib-export')?.addEventListener('click', () => {
+      this.openContextualExport();
+    });
+
+    document.getElementById('btn-lib-toggle-select')?.addEventListener('click', () => {
+      this.selectionMode = !this.selectionMode;
+      if (!this.selectionMode) {
+        this.selectedNoteIds.clear();
+      }
+      this.render();
+    });
+
+    document.getElementById('btn-lib-select-all-visible')?.addEventListener('click', () => {
+      this.lastFilteredNotes.forEach((n) => this.selectedNoteIds.add(n.id));
+      this.render();
+    });
+
+    document.getElementById('btn-lib-clear-selection')?.addEventListener('click', () => {
+      this.selectedNoteIds.clear();
+      this.render();
+    });
+
+    document.getElementById('btn-lib-export-selected')?.addEventListener('click', () => {
+      if (this.selectedNoteIds.size === 0) {
+        this.toast.show('Selecciona al menos una nota para exportar', 'accent');
+        return;
+      }
+      this.onExport({
+        scope: 'selected',
+        selectedIds: Array.from(this.selectedNoteIds)
+      });
     });
 
     document.querySelectorAll('[data-lib-tab]').forEach((tab) => {
@@ -548,16 +587,71 @@ export class LibraryViewController {
     }
 
     const allNotes = listRes.data;
+    const validIds = new Set(allNotes.map((n) => n.id));
+    Array.from(this.selectedNoteIds).forEach((id) => {
+      if (!validIds.has(id)) this.selectedNoteIds.delete(id);
+    });
+
     const folders = this.collectionsRepo.listFolders();
     const categories = this.collectionsRepo.listCategories();
 
     this.renderLibraryStats(allNotes, categories);
     this.populateDynamicFilterSelects(allNotes, folders, categories);
     this.syncControlsUI();
+    this.syncSelectionBarUI();
     this.renderFoldersSidebar(allNotes, folders);
     this.renderCategoriesManagerPanel(allNotes, categories);
     this.renderActiveFiltersStrip(folders, categories);
     this.renderNotesResults(allNotes, folders, categories);
+  }
+
+  syncSelectionBarUI() {
+    const toggleBtn = document.getElementById('btn-lib-toggle-select');
+    const bar = document.getElementById('lib-selection-bar');
+    const countEl = document.getElementById('lib-selection-count');
+    const exportSelBtn = document.getElementById('btn-lib-export-selected');
+
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('is-active', this.selectionMode);
+      toggleBtn.setAttribute('aria-pressed', String(this.selectionMode));
+    }
+    if (bar) {
+      bar.classList.toggle('hidden', !this.selectionMode);
+    }
+    if (countEl) {
+      countEl.textContent = `${this.selectedNoteIds.size} nota(s) seleccionada(s)`;
+    }
+    if (exportSelBtn) {
+      exportSelBtn.disabled = this.selectedNoteIds.size === 0;
+    }
+  }
+
+  openContextualExport() {
+    if (this.selectedNoteIds.size > 0) {
+      this.onExport({
+        scope: 'selected',
+        selectedIds: Array.from(this.selectedNoteIds)
+      });
+      return;
+    }
+    if (this.state.subView === 'favorites' || this.state.favoritesOnly) {
+      this.onExport({ scope: 'favorites' });
+      return;
+    }
+    if (this.state.folderId !== 'all') {
+      this.onExport({ scope: 'folder', folderId: this.state.folderId });
+      return;
+    }
+    if (this.state.categoryId !== 'all') {
+      this.onExport({ scope: 'category', categoryId: this.state.categoryId });
+      return;
+    }
+    const allCount = this.notesRepo.listNotes().data.length;
+    if (this.lastFilteredNotes.length > 0 && this.lastFilteredNotes.length < allCount) {
+      this.onExport({ scope: 'visible', visibleNotes: this.lastFilteredNotes });
+      return;
+    }
+    this.onExport({ scope: 'all' });
   }
 
   renderLibraryStats(allNotes, categories) {
@@ -688,18 +782,24 @@ export class LibraryViewController {
           <span class="lib-folder-name">${escapeHtml(name)}</span>
           <span class="nav-item-badge">${count}</span>
         </button>
-        ${editable ? `
-          <div class="lib-folder-actions">
+        <div class="lib-folder-actions">
+          ${id !== 'all' ? `<button type="button" class="btn-icon btn-folder-export" title="Exportar esta carpeta" aria-label="Exportar esta carpeta">${ICONS.download(14)}</button>` : ''}
+          ${editable ? `
             <button type="button" class="btn-icon btn-folder-rename" title="Renombrar carpeta" aria-label="Renombrar carpeta">${ICONS.edit(14)}</button>
             <button type="button" class="btn-icon btn-folder-delete" title="Eliminar carpeta" aria-label="Eliminar carpeta">${ICONS.trash(14)}</button>
-          </div>
-        ` : ''}
+          ` : ''}
+        </div>
       `;
 
       row.querySelector('.lib-folder-select-btn')?.addEventListener('click', () => {
         this.state.folderId = id;
         this.state.visibleLimit = PAGE_SIZE;
         this.render();
+      });
+
+      row.querySelector('.btn-folder-export')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.onExport({ scope: 'folder', folderId: id });
       });
 
       if (editable && folderObj) {
@@ -757,6 +857,7 @@ export class LibraryViewController {
           <span>${escapeHtml(cat.name)}</span>
           <span class="nav-item-badge">${counts.get(cat.id) || 0}</span>
         </button>
+        <button type="button" class="btn-icon btn-cat-export" title="Exportar categoría" aria-label="Exportar categoría">${ICONS.download(13)}</button>
         <button type="button" class="btn-icon btn-cat-edit" title="Editar categoría" aria-label="Editar categoría">${ICONS.edit(13)}</button>
         <button type="button" class="btn-icon btn-cat-delete" title="Eliminar categoría" aria-label="Eliminar categoría">${ICONS.trash(13)}</button>
       `;
@@ -765,6 +866,7 @@ export class LibraryViewController {
         this.state.categoryId = this.state.categoryId === cat.id ? 'all' : cat.id;
         this.render();
       });
+      card.querySelector('.btn-cat-export')?.addEventListener('click', () => this.onExport({ scope: 'category', categoryId: cat.id }));
       card.querySelector('.btn-cat-edit')?.addEventListener('click', () => this.openCategoryModal(cat));
       card.querySelector('.btn-cat-delete')?.addEventListener('click', () => this.requestDeleteCategory(cat));
       container.appendChild(card);
@@ -822,6 +924,7 @@ export class LibraryViewController {
     if (!container) return;
 
     const filtered = this.getFilteredNotes(allNotes);
+    this.lastFilteredNotes = filtered;
     if (summaryEl) {
       summaryEl.textContent = `Mostrando ${Math.min(filtered.length, this.state.visibleLimit)} de ${filtered.length} nota(s)`;
     }
@@ -846,10 +949,19 @@ export class LibraryViewController {
           foldersMap,
           categoriesMap,
           showClassification: true,
+          selectable: this.selectionMode,
+          isSelected: this.selectedNoteIds.has(note.id),
+          onSelectToggle: (id, checked) => {
+            if (checked) this.selectedNoteIds.add(id);
+            else this.selectedNoteIds.delete(id);
+            this.syncSelectionBarUI();
+            this.renderNotesResults(allNotes, folders, categories);
+          },
           onOpen: (id) => this.onOpenNote(id),
           onToggleFavorite: (id) => this.onToggleFavorite(id),
           onMoveFolder: (targetNote) => this.openClassifyModal(targetNote, 'folder'),
           onEditClassification: (targetNote) => this.openClassifyModal(targetNote, 'all'),
+          onExport: (targetNote) => this.onExport({ scope: 'single', noteId: targetNote.id }),
           onDuplicate: (targetNote) => {
             const res = this.notesRepo.duplicateNote(targetNote.id);
             if (res.ok && res.data) {

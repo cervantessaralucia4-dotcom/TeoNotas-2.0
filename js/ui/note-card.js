@@ -21,11 +21,15 @@ export function createNoteCardElement(
     foldersMap = null,
     categoriesMap = null,
     showClassification = false,
+    selectable = false,
+    isSelected = false,
+    onSelectToggle,
     onOpen,
     onToggleFavorite,
     onMoveFolder,
     onEditClassification,
     onDuplicate,
+    onExport,
     onDelete
   } = {}
 ) {
@@ -56,10 +60,10 @@ export function createNoteCardElement(
     .map((t) => `<span class="note-tag-pill">#${escapeHtml(t)}</span>`)
     .join('');
 
-  const hasActionsMenu = Boolean(onMoveFolder || onEditClassification || onDuplicate || onDelete);
+  const hasActionsMenu = Boolean(onMoveFolder || onEditClassification || onDuplicate || onExport || onDelete);
 
   const card = document.createElement('article');
-  card.className = 'recent-note-card';
+  card.className = `recent-note-card ${isSelected ? 'is-selected-card' : ''}`;
   card.setAttribute('tabindex', '0');
   card.setAttribute('role', 'button');
   card.setAttribute('aria-label', `Abrir nota: ${titleText}`);
@@ -68,6 +72,11 @@ export function createNoteCardElement(
   card.innerHTML = `
     <div class="recent-note-top">
       <div class="recent-note-badges">
+        ${selectable ? `
+          <label class="note-select-label" title="Seleccionar nota para exportar">
+            <input type="checkbox" class="note-select-checkbox" ${isSelected ? 'checked' : ''} aria-label="Seleccionar ${escapeHtml(titleText)}">
+          </label>
+        ` : ''}
         <span class="badge badge-primary">${escapeHtml(meta.shortLabel)}</span>
         ${refBadge}
       </div>
@@ -83,6 +92,7 @@ export function createNoteCardElement(
             <div class="dropdown-menu" role="menu">
               ${onMoveFolder ? `<button type="button" class="dropdown-item btn-card-move" role="menuitem">${ICONS.folder(14)} <span>Mover a carpeta</span></button>` : ''}
               ${onEditClassification ? `<button type="button" class="dropdown-item btn-card-classify" role="menuitem">${ICONS.tag(14)} <span>Editar clasificación</span></button>` : ''}
+              ${onExport ? `<button type="button" class="dropdown-item btn-card-export" role="menuitem">${ICONS.download(14)} <span>Exportar</span></button>` : ''}
               ${onDuplicate ? `<button type="button" class="dropdown-item btn-card-duplicate" role="menuitem">${ICONS.copy(14)} <span>Duplicar nota</span></button>` : ''}
               ${onDelete ? `<div class="dropdown-divider"></div><button type="button" class="dropdown-item is-danger btn-card-delete" role="menuitem">${ICONS.trash(14)} <span>Eliminar nota</span></button>` : ''}
             </div>
@@ -111,8 +121,18 @@ export function createNoteCardElement(
   `;
 
   card.addEventListener('click', (e) => {
-    if (e.target.closest('button') || e.target.closest('.dropdown-menu')) return;
+    if (e.target.closest('button') || e.target.closest('.dropdown-menu') || e.target.closest('.note-select-label')) return;
+    if (selectable && e.ctrlKey) {
+      onSelectToggle?.(note.id, !isSelected);
+      return;
+    }
     onOpen?.(note.id);
+  });
+
+  const selectBox = card.querySelector('.note-select-checkbox');
+  selectBox?.addEventListener('click', (e) => e.stopPropagation());
+  selectBox?.addEventListener('change', (e) => {
+    onSelectToggle?.(note.id, e.target.checked);
   });
 
   card.addEventListener('keydown', (e) => {
@@ -138,6 +158,12 @@ export function createNoteCardElement(
     e.stopPropagation();
     card.querySelector('.note-card-dropdown')?.classList.remove('is-open');
     onEditClassification?.(note);
+  });
+
+  card.querySelector('.btn-card-export')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    card.querySelector('.note-card-dropdown')?.classList.remove('is-open');
+    onExport?.(note);
   });
 
   card.querySelector('.btn-card-duplicate')?.addEventListener('click', (e) => {

@@ -38,7 +38,12 @@ export class CapacitorSQLiteDriver {
       throw new Error('El plugin CapacitorSQLite no está disponible en este entorno.');
     }
 
-    if (typeof plugin.addUpgradeStatements === 'function') {
+    if (typeof plugin.addUpgradeStatement === 'function') {
+      await plugin.addUpgradeStatement({
+        database: this.dbName,
+        upgrade: SQLITE_UPGRADES
+      });
+    } else if (typeof plugin.addUpgradeStatements === 'function') {
       await plugin.addUpgradeStatements({
         database: this.dbName,
         upgrade: SQLITE_UPGRADES
@@ -53,12 +58,43 @@ export class CapacitorSQLiteDriver {
       readonly: false
     });
 
-    await conn.open();
-    if (typeof conn.execute === 'function') {
-      await conn.execute('PRAGMA foreign_keys = ON;');
+    // Modo 1: Wrapper SQLiteDBConnection (tests o JS wrapper)
+    if (conn && typeof conn.open === 'function') {
+      await conn.open();
+      if (typeof conn.execute === 'function') {
+        await conn.execute('PRAGMA foreign_keys = ON;');
+      }
+      this.db = conn;
+      return this.db;
     }
 
-    this.db = conn;
+    // Modo 2: Plugin nativo Capacitor 9 (window.Capacitor.Plugins.CapacitorSQLite)
+    if (typeof plugin.isDBOpen === 'function') {
+      const openCheck = await plugin.isDBOpen({ database: this.dbName, readonly: false }).catch(() => ({ result: false }));
+      if (!openCheck?.result && typeof plugin.open === 'function') {
+        await plugin.open({ database: this.dbName, readonly: false });
+      }
+    } else if (typeof plugin.open === 'function') {
+      await plugin.open({ database: this.dbName, readonly: false });
+    }
+
+    if (typeof plugin.execute === 'function') {
+      await plugin.execute({
+        database: this.dbName,
+        statements: 'PRAGMA foreign_keys = ON;',
+        transaction: false
+      });
+    }
+
+    this.db = {
+      beginTransaction: () => plugin.beginTransaction({ database: this.dbName }),
+      commitTransaction: () => plugin.commitTransaction({ database: this.dbName }),
+      rollbackTransaction: () => plugin.rollbackTransaction({ database: this.dbName }),
+      run: (statement, values = []) =>
+        plugin.run({ database: this.dbName, statement, values, transaction: false }),
+      query: (statement, values = []) =>
+        plugin.query({ database: this.dbName, statement, values })
+    };
     return this.db;
   }
 

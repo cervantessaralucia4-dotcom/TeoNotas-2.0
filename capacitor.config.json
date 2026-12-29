@@ -1,0 +1,14 @@
+{
+  "appId": "com.teonotas.app",
+  "appName": "TeoNotas",
+  "webDir": "www",
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    }
+  }
+}

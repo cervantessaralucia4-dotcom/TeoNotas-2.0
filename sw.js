@@ -4,7 +4,7 @@
  * No intercepta ni almacena textos bíblicos externos de jw.org.
  */
 
-const CACHE_NAME = 'teonotas-v2-shell-v8';
+const CACHE_NAME = 'teonotas-v2-shell-v9';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -42,8 +42,14 @@ const APP_SHELL_ASSETS = [
   './js/editor/formatting.js',
   './js/editor/note-editor.js',
   './js/editor/reference-highlighter.js',
+  './js/export/export-helpers.js',
+  './js/export/zip-store.js',
+  './js/export/xlsx-generator.js',
+  './js/export/pdf-generator.js',
+  './js/export/export-service.js',
   './js/ui/bible-view.js',
   './js/ui/components.js',
+  './js/ui/export-modal.js',
   './js/ui/icons.js',
   './js/ui/library-view.js',
   './js/ui/note-card.js',

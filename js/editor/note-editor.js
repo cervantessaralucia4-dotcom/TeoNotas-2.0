@@ -21,6 +21,7 @@ export class NoteEditorController {
     onRequestExit,
     onNavigateBible,
     onSelectReference,
+    onExportNote,
     debounceMs = 600
   }) {
     this.notesRepo = notesRepo;
@@ -31,6 +32,7 @@ export class NoteEditorController {
     this.onRequestExit = onRequestExit || (() => {});
     this.onNavigateBible = onNavigateBible || (() => {});
     this.onSelectReference = onSelectReference || (() => {});
+    this.onExportNote = onExportNote || (() => {});
     this.debounceMs = debounceMs;
 
     this.activeNoteId = null;
@@ -131,6 +133,15 @@ export class NoteEditorController {
       if (!res.supported && res.reason) {
         this.toast.show(res.reason, 'accent');
       }
+    });
+
+    document.getElementById('btn-editor-export-action')?.addEventListener('click', () => {
+      const saved = this.flush() || (this.activeNoteId ? this.notesRepo.getById(this.activeNoteId) : this.saveNow());
+      if (!saved?.id) {
+        this.toast.show('Escribe contenido antes de exportar esta nota', 'accent');
+        return;
+      }
+      this.onExportNote(saved.id);
     });
 
     document.getElementById('btn-editor-clear-action')?.addEventListener('click', () => {

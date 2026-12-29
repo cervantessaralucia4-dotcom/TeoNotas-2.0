@@ -114,5 +114,20 @@ export class ThemeViewportController {
     window.addEventListener('resize', syncViewport);
     document.addEventListener('focusin', syncViewport);
     document.addEventListener('focusout', () => setTimeout(syncViewport, 120));
+
+    PlatformBridge.registerKeyboardHandlers({
+      onShow: () => {
+        document.body.classList.add('keyboard-open');
+        const active = document.activeElement;
+        if (active && typeof active.scrollIntoView === 'function') {
+          setTimeout(() => {
+            active.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          }, 80);
+        }
+      },
+      onHide: () => {
+        setTimeout(syncViewport, 60);
+      }
+    });
   }
 }
