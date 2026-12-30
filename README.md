@@ -92,6 +92,18 @@ Luego abre `http://127.0.0.1:3000` en el navegador (en Windows también puedes u
 
 ---
 
+## Uso en iPhone / iPad (PWA vía Safari + GitHub Pages)
+
+TeoNotas 2.0 incluye configuración PWA para iOS (`manifest.json`, `apple-touch-icon.png`, metaetiquetas Apple y Service Worker `sw.js` con rutas relativas) y un flujo de publicación automática en `.github/workflows/deploy-pages.yml`.
+
+1. En el repositorio de GitHub (`Settings → Pages`), selecciona **Build and deployment → Source: GitHub Actions**.
+2. Tras ejecutarse el workflow, la app quedará disponible por HTTPS en:  
+   `https://cervantessaralucia4-dotcom.github.io/TeoNotas-2.0/`
+3. Abre esa dirección en **Safari** desde tu iPhone o iPad, pulsa **Compartir** y selecciona **«Agregar a pantalla de inicio»**.
+4. Las notas se guardarán localmente en el dispositivo (`IndexedDB`) y la aplicación abrirá y funcionará sin conexión *(recuerda realizar respaldos periódicos en JSON/PDF/Excel desde Ajustes o Biblioteca)*.
+
+---
+
 ## Compilación Android y generación de APK / AAB
 
 ### 1. Sincronizar activos web con Android
