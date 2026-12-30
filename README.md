@@ -1,8 +1,8 @@
-# TeoNotas 2.0
+# TeoNotas 2.0 (Android App — Capacitor)
 
-**TeoNotas 2.0** (`v2.0.0` · `com.teonotas.app`) es una aplicación web progresiva (PWA) y aplicación Android instalable mediante **Capacitor 9**, diseñada para tomar apuntes organizados durante reuniones, discursos, asambleas y estudio bíblico personal con funcionamiento **100 % offline** para notas, organización y exportación.
+**TeoNotas 2.0** (`v2.0.0` · `com.teonotas.app`) es el proyecto nativo de **TeoNotas para Android** construido con HTML5, CSS3, JavaScript ES Modules y **Capacitor 9**, con base de datos local **SQLite** y generación de compilados **APK** y **AAB** para Google Play Store, diseñado para tomar apuntes organizados con funcionamiento **100 % offline**.
 
-El proyecto se desarrolló de forma independiente en `TeoNotas-2.0` tomando como referencia la versión original (`apuntes-reuniones`) sin modificarla.
+> **Nota de repositorios:** este repositorio (`TeoNotas-2.0`) está dedicado exclusivamente a la **aplicación Android** y su distribución (`APK` / `AAB` / Google Play). La versión **Web / PWA** (desplegada en Vercel) se mantiene de forma independiente en `apuntes-reuniones` (`TeoNotas`).
 
 ---
 
@@ -78,7 +78,7 @@ TeoNotas-2.0/
 
 ---
 
-## Ejecución en modo Web / PWA
+## Vista previa local durante desarrollo (antes de compilar Android)
 
 Requisitos: **Node.js** (v18 o superior recomendado).
 
@@ -88,19 +88,7 @@ npm install
 npm start
 ```
 
-Luego abre `http://127.0.0.1:3000` en el navegador (en Windows también puedes usar `iniciar.bat`).
-
----
-
-## Uso en iPhone / iPad (PWA vía Safari + GitHub Pages)
-
-TeoNotas 2.0 incluye configuración PWA para iOS (`manifest.json`, `apple-touch-icon.png`, metaetiquetas Apple y Service Worker `sw.js` con rutas relativas) y un flujo de publicación automática en `.github/workflows/deploy-pages.yml`.
-
-1. En el repositorio de GitHub (`Settings → Pages`), selecciona **Build and deployment → Source: GitHub Actions**.
-2. Tras ejecutarse el workflow, la app quedará disponible por HTTPS en:  
-   `https://cervantessaralucia4-dotcom.github.io/TeoNotas-2.0/`
-3. Abre esa dirección en **Safari** desde tu iPhone o iPad, pulsa **Compartir** y selecciona **«Agregar a pantalla de inicio»**.
-4. Las notas se guardarán localmente en el dispositivo (`IndexedDB`) y la aplicación abrirá y funcionará sin conexión *(recuerda realizar respaldos periódicos en JSON/PDF/Excel desde Ajustes o Biblioteca)*.
+Esto inicia un servidor local en `http://127.0.0.1:3000` (también mediante `iniciar.bat`) para previsualizar rápidamente cambios de interfaz antes de ejecutar `npm run cap:sync` y compilar para Android.
 
 ---
 
