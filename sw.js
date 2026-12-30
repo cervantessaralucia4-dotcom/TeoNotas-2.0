@@ -4,7 +4,7 @@
  * No intercepta ni almacena textos bíblicos externos de jw.org.
  */
 
-const CACHE_NAME = 'teonotas-v2-shell-v11';
+const CACHE_NAME = 'teonotas-v2-shell-v12';
 
 const APP_SHELL_ASSETS = [
   './',

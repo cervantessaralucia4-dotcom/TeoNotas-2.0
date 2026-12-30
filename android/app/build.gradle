@@ -7,12 +7,28 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def releaseStoreFile = System.getenv("TEONOTAS_STORE_FILE")
+def releaseStorePassword = System.getenv("TEONOTAS_STORE_PASSWORD")
+def releaseKeyAlias = System.getenv("TEONOTAS_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("TEONOTAS_KEY_PASSWORD")
+
+def keystorePropsFile = rootProject.file("keystore.properties")
+if (keystorePropsFile.exists()) {
+    def props = new Properties()
+    props.load(new FileInputStream(keystorePropsFile))
+    releaseStoreFile = props.getProperty("storeFile", releaseStoreFile)
+    releaseStorePassword = props.getProperty("storePassword", releaseStorePassword)
+    releaseKeyAlias = props.getProperty("keyAlias", releaseKeyAlias)
+    releaseKeyPassword = props.getProperty("keyPassword", releaseKeyPassword)
+}
+
 android {
     namespace = "com.teonotas.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.teonotas.app"
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "2.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -22,10 +38,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

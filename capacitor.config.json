@@ -2,6 +2,10 @@
   "appId": "com.teonotas.app",
   "appName": "TeoNotas",
   "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
   "plugins": {
     "StatusBar": {
       "overlaysWebView": false
