@@ -2,6 +2,8 @@
   "name": "teonotas-app",
   "version": "2.0.0",
   "description": "TeoNotas 2.0 — Cuaderno offline para reuniones, asambleas y estudio bíblico con integración Android (Capacitor)",
+  "author": "Sara Cervantes",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "scripts": {

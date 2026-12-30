@@ -6,7 +6,7 @@
 
 **Tu cuaderno digital sereno, privado y 100 % offline para reuniones, discursos, asambleas y estudio bíblico personal.**
 
-`v2.0.0` · `com.teonotas.app` · **Android Nativo (Capacitor 9 + SQLite)** · **66 Libros TNM** · **Exportación PDF y Excel Offline**
+`v2.0.0` · `com.teonotas.app` · **Android Nativo (Capacitor 9 + SQLite)** · **66 Libros TNM** · **Exportación PDF y Excel Offline** · **© 2026 Sara Cervantes**
 
 <br />
 
@@ -142,3 +142,11 @@ gradlew.bat bundleRelease
   - [Ficha para Google Play Store](docs/play-store/FICHA_GOOGLE_PLAY.md)
   - [Política de privacidad](docs/play-store/POLITICA_DE_PRIVACIDAD.md)
   - [Guía Capacitor Android](docs/CAPACITOR_ANDROID_GUIA.md) e informes de Fases 1–11 en [`docs/`](docs/)
+
+---
+
+## Autoría, propiedad y licencia
+
+- **Autora y propietaria:** **Sara Cervantes** (`@cervantessaralucia4-dotcom`)
+- **Derechos:** **Copyright © 2026 Sara Cervantes. Todos los derechos reservados.**
+- El código fuente, diseño, arquitectura y compilados de **TeoNotas 2.0** pertenecen exclusivamente a su autora y no cuentan con licencia de redistribución ni republicación por terceros sin permiso expreso. Consulta el archivo completo en [LICENSE](LICENSE).
